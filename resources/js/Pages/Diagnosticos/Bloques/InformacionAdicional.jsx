@@ -1,0 +1,99 @@
+import InputError from '@/Components/InputError';
+import { ArrowDownTrayIcon, PaperClipIcon } from '@heroicons/react/24/outline';
+import { useRef } from 'react';
+
+/** 2048000 → "2.0 MB". */
+function formatTamano(bytes) {
+    if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+/**
+ * Archivos de apoyo del diagnóstico. Los ya guardados vienen en
+ * props.archivos; valor.conservar son los que siguen y valor.nuevos los que se
+ * subirán al guardar.
+ */
+export default function InformacionAdicional({ props, valor, onChange, errores, editable }) {
+    const input = useRef(null);
+    const conservar = valor.conservar ?? [];
+    const nuevos = valor.nuevos ?? [];
+    const guardados = props.archivos.filter((a) => conservar.includes(a.id));
+    const lleno = nuevos.length >= props.maximoArchivos;
+
+    function agregar(e) {
+        const archivos = Array.from(e.target.files ?? []);
+        onChange({ ...valor, conservar, nuevos: [...nuevos, ...archivos].slice(0, props.maximoArchivos) });
+        // Para poder volver a elegir el mismo archivo después de quitarlo.
+        e.target.value = '';
+    }
+
+    const quitarGuardado = (id) => onChange({ ...valor, conservar: conservar.filter((c) => c !== id), nuevos });
+    const quitarNuevo = (i) => onChange({ ...valor, conservar, nuevos: nuevos.filter((_, j) => j !== i) });
+
+    // El primer error de algún archivo nuevo (extras.informacion_adicional.nuevos.N).
+    const errorNuevo = Object.entries(errores).find(([k]) => k.startsWith('nuevos.'));
+
+    return (
+        <div className="mt-6">
+            <p className="mb-1 text-xs font-medium uppercase tracking-wider text-gray-500">Información adicional</p>
+
+            {guardados.length === 0 && nuevos.length === 0 && (
+                <p className="text-sm text-gray-500">Sin archivos.</p>
+            )}
+
+            {(guardados.length > 0 || nuevos.length > 0) && (
+                <ul className="divide-y divide-gray-100 rounded-md border border-gray-200">
+                    {guardados.map((a) => (
+                        <li key={a.id} className="flex items-center gap-2 px-3 py-2 text-sm">
+                            <PaperClipIcon className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
+                            <a href={a.url} className="truncate text-brand hover:underline">{a.nombre}</a>
+                            <span className="shrink-0 text-xs text-gray-500">{formatTamano(a.tamano)}</span>
+                            <a href={a.url} className="ml-auto text-gray-500 hover:text-gray-700" title="Descargar" aria-label={`Descargar ${a.nombre}`}>
+                                <ArrowDownTrayIcon className="h-4 w-4" aria-hidden="true" />
+                            </a>
+                            {editable && (
+                                <button type="button" onClick={() => quitarGuardado(a.id)} className="text-red-600 hover:text-red-900" title="Quitar">✕</button>
+                            )}
+                        </li>
+                    ))}
+                    {nuevos.map((archivo, i) => (
+                        <li key={`nuevo-${i}`} className="flex items-center gap-2 px-3 py-2 text-sm">
+                            <PaperClipIcon className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
+                            <span className="truncate text-gray-900">{archivo.name}</span>
+                            <span className="shrink-0 text-xs text-gray-500">{formatTamano(archivo.size)}</span>
+                            <span className="ml-auto shrink-0 rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-700">Sin guardar</span>
+                            <button type="button" onClick={() => quitarNuevo(i)} className="text-red-600 hover:text-red-900" title="Quitar">✕</button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+
+            {editable && (
+                <div className="mt-2 flex flex-wrap items-center gap-3">
+                    <input
+                        ref={input}
+                        type="file"
+                        multiple
+                        accept={props.extensiones.map((e) => `.${e}`).join(',')}
+                        onChange={agregar}
+                        className="hidden"
+                    />
+                    <button
+                        type="button"
+                        onClick={() => input.current?.click()}
+                        disabled={lleno}
+                        className="rounded-md border border-gray-300 px-3 py-1 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-40"
+                    >
+                        Agregar archivos
+                    </button>
+                    <span className="text-xs text-gray-500">
+                        {props.extensiones.join(', ').toUpperCase()} · hasta {props.maximoKb / 1024} MB cada uno
+                    </span>
+                </div>
+            )}
+
+            <InputError message={errores.nuevos} className="mt-1" />
+            {errorNuevo && <InputError message={errorNuevo[1]} className="mt-1" />}
+        </div>
+    );
+}

@@ -21,6 +21,7 @@ export default function Edit({ datosGenerales, estados, municipios }) {
         telefono: datosGenerales?.telefono ?? '',
         email: datosGenerales?.email ?? '',
         jefe_laboratorio: datosGenerales?.jefe_laboratorio ?? '',
+        numero_autorizacion: datosGenerales?.numero_autorizacion ?? '',
     });
 
     const municipiosFiltrados = municipios.filter(
@@ -172,6 +173,17 @@ export default function Edit({ datosGenerales, estados, municipios }) {
                                     className="mt-1 block w-full"
                                 />
                                 <InputError message={errors.jefe_laboratorio} className="mt-2" />
+                            </div>
+
+                            <div>
+                                <InputLabel htmlFor="numero_autorizacion" value="Número de autorización" />
+                                <TextInput
+                                    id="numero_autorizacion"
+                                    value={data.numero_autorizacion}
+                                    onChange={(e) => setData('numero_autorizacion', e.target.value)}
+                                    className="mt-1 block w-full"
+                                />
+                                <InputError message={errors.numero_autorizacion} className="mt-2" />
                             </div>
 
                             <div className="flex items-center gap-4">

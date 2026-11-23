@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Diagnosticos\PerfilDiagnostico;
 use App\Models\Area;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -26,16 +28,19 @@ class AreasController extends Controller
 
     public function create(): Response
     {
-        return Inertia::render('Catalogos/Areas/Create');
+        return Inertia::render('Catalogos/Areas/Create', [
+            'perfiles' => PerfilDiagnostico::opciones(),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
         $request->validate([
             'nombre' => ['required', 'string', 'max:255', 'unique:areas'],
+            'perfil_diagnostico' => ['required', Rule::enum(PerfilDiagnostico::class)],
         ]);
 
-        Area::create(['nombre' => $request->nombre]);
+        Area::create($request->only('nombre', 'perfil_diagnostico'));
 
         return redirect()->route('areas.index')->with('success', 'Área creada.');
     }
@@ -44,6 +49,7 @@ class AreasController extends Controller
     {
         return Inertia::render('Catalogos/Areas/Edit', [
             'area' => $area,
+            'perfiles' => PerfilDiagnostico::opciones(),
         ]);
     }
 
@@ -51,9 +57,10 @@ class AreasController extends Controller
     {
         $request->validate([
             'nombre' => ['required', 'string', 'max:255', 'unique:areas,nombre,'.$area->id],
+            'perfil_diagnostico' => ['required', Rule::enum(PerfilDiagnostico::class)],
         ]);
 
-        $area->update(['nombre' => $request->nombre]);
+        $area->update($request->only('nombre', 'perfil_diagnostico'));
 
         return redirect()->route('areas.index')->with('success', 'Área actualizada.');
     }

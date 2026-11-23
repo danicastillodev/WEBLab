@@ -6,9 +6,10 @@ import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
 import { Head, Link, useForm } from '@inertiajs/react';
 
-export default function Edit({ area }) {
+export default function Edit({ area, perfiles }) {
     const { data, setData, patch, processing, errors } = useForm({
         nombre: area.nombre,
+        perfil_diagnostico: area.perfil_diagnostico,
     });
 
     function submit(e) {
@@ -41,6 +42,22 @@ export default function Edit({ area }) {
                                     autoFocus
                                 />
                                 <InputError message={errors.nombre} className="mt-2" />
+                            </div>
+
+                            <div>
+                                <InputLabel htmlFor="perfil_diagnostico" value="Perfil de captura de diagnóstico" />
+                                <select
+                                    id="perfil_diagnostico"
+                                    value={data.perfil_diagnostico}
+                                    onChange={(e) => setData('perfil_diagnostico', e.target.value)}
+                                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand focus:ring-brand"
+                                >
+                                    {perfiles.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+                                </select>
+                                <p className="mt-1 text-xs text-gray-500">
+                                    Agrega a la captura de diagnóstico las particularidades del área.
+                                </p>
+                                <InputError message={errors.perfil_diagnostico} className="mt-2" />
                             </div>
 
                             <div className="flex items-center gap-4">

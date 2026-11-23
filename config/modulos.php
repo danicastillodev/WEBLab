@@ -28,6 +28,7 @@ return [
         'pruebas' => 'Pruebas',
         'funcion-zootecnicas' => 'Funciones Zootécnicas',
         'metodos' => 'Métodos',
+        'plantillas-resultado' => 'Plantillas de Resultado',
         'tipos-muestra' => 'Tipos de Muestra',
         'servicios' => 'Análisis',
         'productos' => 'Productos',
@@ -73,6 +74,7 @@ return [
             'modulos' => [
                 'propietarios', 'municipios', 'estados', 'especies',
                 'razas', 'pruebas', 'funcion-zootecnicas', 'metodos', 'tipos-muestra',
+                'plantillas-resultado',
             ],
             'grupos_granulares' => [],
         ],

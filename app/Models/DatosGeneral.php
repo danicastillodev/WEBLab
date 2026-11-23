@@ -19,6 +19,7 @@ class DatosGeneral extends Model
         'telefono',
         'email',
         'jefe_laboratorio',
+        'numero_autorizacion',
     ];
 
     public function estado(): BelongsTo

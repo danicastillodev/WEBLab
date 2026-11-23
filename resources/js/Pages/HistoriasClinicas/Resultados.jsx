@@ -1,4 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
+import { QRCodeSVG } from 'qrcode.react';
+import DetalleDiagnostico, { Hallazgos } from './_detalleDiagnostico';
 
 /**
  * Hoja de resultados (formato F070), tamaño carta. Como el ticket, lleva su
@@ -113,6 +115,34 @@ const ESTILOS = `
     .reporte-resultado-texto ul,
     .reporte-resultado-texto ol { margin: 0; padding-left: 5mm; }
 
+    .reporte-hallazgos {
+        margin-top: 1mm;
+        white-space: pre-line;
+    }
+
+    .reporte-detalle { margin-top: 2mm; }
+
+    .reporte-tabla {
+        border-collapse: collapse;
+        margin-top: 1mm;
+        font-size: 8pt;
+    }
+
+    .reporte-tabla th,
+    .reporte-tabla td {
+        border: 1px solid #9ca3af;
+        padding: 0.5mm 2mm;
+        text-align: left;
+    }
+
+    .reporte-tabla th { background: #eef2ff; }
+
+    .reporte-observaciones {
+        grid-column: 2 / -1;
+        align-self: start;
+        white-space: pre-line;
+    }
+
     .reporte-firmas {
         display: grid;
         grid-template-columns: auto 1fr 1fr;
@@ -137,6 +167,17 @@ const ESTILOS = `
         margin-top: 2mm;
         font-size: 7pt;
     }
+
+    .reporte-qr {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1mm;
+        font-size: 6pt;
+        text-align: center;
+    }
+
+    .reporte-qr svg { width: 20mm; height: 20mm; }
 
     .reporte-pie-datos {
         display: grid;
@@ -211,6 +252,7 @@ function Resultado({ diagnostico }) {
 
 function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fechaImpresion }) {
     const diagnostico = muestra.diagnostico;
+    const observaciones = diagnostico.extras?.observaciones?.texto;
     const servicio = muestra.servicio ?? {};
     const caso = [historia.numero_caso, servicio.siglas].filter(Boolean).join('-');
 
@@ -291,14 +333,19 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
                 </div>
             )}
 
+            <Hallazgos extras={diagnostico.extras} />
+
             <div className="reporte-caja reporte-resultado">
                 <p className="reporte-etiqueta">Resultado:</p>
                 <Resultado diagnostico={diagnostico} />
+                <DetalleDiagnostico extras={diagnostico.extras} />
             </div>
 
             <div className="reporte-caja reporte-firmas">
-                <p className="reporte-etiqueta" style={{ alignSelf: 'center' }}>Observaciones:</p>
-                <div className="reporte-firma">
+                <p className="reporte-etiqueta" style={{ alignSelf: observaciones ? 'start' : 'center' }}>Observaciones:</p>
+                {/* Con observaciones, el texto ocupa el primer renglón y las firmas bajan al segundo. */}
+                {observaciones && <p className="reporte-observaciones">{observaciones}</p>}
+                <div className="reporte-firma" style={observaciones ? { gridColumn: 2 } : undefined}>
                     {servicio.analista?.nombre}
                     <strong>Analista</strong>
                 </div>
@@ -328,6 +375,12 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
                     <p style={{ fontWeight: 'bold' }}>El presente resultado invalida impresiones anteriores del mismo.</p>
                     {domicilio && <p style={{ marginTop: '2mm' }}>{domicilio}</p>}
                 </div>
+                {muestra.url_validacion && (
+                    <div className="reporte-qr">
+                        <QRCodeSVG value={muestra.url_validacion} level="M" marginSize={0} />
+                        <span>Valide este resultado</span>
+                    </div>
+                )}
                 <div className="reporte-pie-datos">
                     <span>Fecha Impresión: {fechaImpresion}</span>
                     <span />

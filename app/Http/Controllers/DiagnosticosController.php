@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Diagnosticos\Bloque;
+use App\Diagnosticos\Bloques\InformacionAdicional;
+use App\Diagnosticos\PerfilDiagnostico;
 use App\Models\Area;
 use App\Models\Diagnostico;
 use App\Models\HistoriaClinica;
@@ -12,11 +15,14 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DiagnosticosController extends Controller
 {
@@ -45,9 +51,9 @@ class DiagnosticosController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
-        abort_unless($this->puedeEntrar($user), 403);
+        abort_unless(self::puedeEntrar($user), 403);
 
-        $areas = $this->areasDe($user);
+        $areas = self::areasDe($user);
         $servicios = Servicio::whereIn('area_id', $areas->pluck('id'))
             ->orderBy('descripcion')
             ->get(['id', 'siglas', 'descripcion']);
@@ -121,17 +127,29 @@ class DiagnosticosController extends Controller
         $muestra->load([
             'historiaClinica:id,numero_caso,fecha_recepcion,fecha_muestra,especie_id',
             'historiaClinica.especie:id,nombre',
-            'servicio:id,siglas,descripcion',
+            'servicio:id,siglas,descripcion,area_id',
+            'servicio.area:id,perfil_diagnostico',
             'tipoMuestra:id,nombre',
             'diagnostico.muestras',
             'diagnostico.creadoPor:id,name',
         ]);
 
         $diagnostico = $muestra->diagnostico;
+        $perfil = $this->perfilDe($muestra);
 
         return Inertia::render('Diagnosticos/Captura', [
             'analisis' => $muestra,
             'diagnostico' => $diagnostico,
+            // Particularidades del área: cada bloque se pinta con el
+            // componente de la misma clave en Pages/Diagnosticos/Bloques.
+            'perfil' => [
+                'clave' => $perfil->value,
+                'bloques' => array_map(fn (Bloque $bloque) => [
+                    'clave' => $bloque->clave(),
+                    'props' => (object) $bloque->props($muestra, $diagnostico),
+                    'valor' => (object) $bloque->valor($diagnostico),
+                ], $perfil->bloques()),
+            ],
             'resultados' => Diagnostico::RESULTADOS,
             'maximoResultado' => Diagnostico::MAXIMO_RESULTADO,
             'permisos' => [
@@ -156,9 +174,11 @@ class DiagnosticosController extends Controller
 
         abort_unless($emitir ? $this->puedeEmitir($user, $diagnostico) : $this->puedeGuardar($user, $diagnostico), 403);
 
-        $validated = $this->validarDiagnostico($request, $muestra, $emitir);
+        $perfil = $this->perfilDe($muestra);
+        $bloques = $perfil->bloques();
+        $validated = $this->validarDiagnostico($request, $muestra, $emitir, $perfil, $bloques);
 
-        DB::transaction(function () use ($muestra, $diagnostico, $validated, $emitir, $user) {
+        DB::transaction(function () use ($muestra, $diagnostico, $validated, $emitir, $user, $bloques) {
             $diagnostico ??= new Diagnostico(['muestra_id' => $muestra->id, 'created_by' => $user->id]);
 
             $diagnostico->fill([
@@ -170,6 +190,10 @@ class DiagnosticosController extends Controller
 
             $diagnostico->muestras()->delete();
             $diagnostico->muestras()->createMany($validated['muestras']);
+
+            foreach ($bloques as $bloque) {
+                $bloque->guardar($diagnostico, $validated['extras'][$bloque->clave()] ?? []);
+            }
 
             $muestra->historiaClinica->actualizarEstadoPorDiagnosticos();
         });
@@ -214,12 +238,37 @@ class DiagnosticosController extends Controller
     }
 
     /**
-     * @return array{fecha_realizacion: string, resultado: ?string, muestras: list<array<string, mixed>>}
+     * Descarga un archivo de la información adicional del diagnóstico, con
+     * el mismo acceso que la captura.
      */
-    private function validarDiagnostico(Request $request, Muestra $muestra, bool $emitir): array
+    public function archivo(Request $request, Muestra $muestra, string $archivo): StreamedResponse
+    {
+        $this->autorizarAnalisis($request->user(), $muestra);
+
+        $registro = collect((new InformacionAdicional)->archivos($muestra->diagnostico))->firstWhere('id', $archivo);
+        abort_unless($registro && Storage::disk(InformacionAdicional::DISCO)->exists($registro['ruta']), 404);
+
+        return Storage::disk(InformacionAdicional::DISCO)->download($registro['ruta'], $registro['nombre']);
+    }
+
+    /** El perfil de captura del área del análisis; sin área, el general. */
+    private function perfilDe(Muestra $muestra): PerfilDiagnostico
+    {
+        return $muestra->servicio?->area?->perfil_diagnostico ?? PerfilDiagnostico::General;
+    }
+
+    /**
+     * @param  list<Bloque>  $bloques
+     * @return array{fecha_realizacion: string, resultado: ?string, muestras: list<array<string, mixed>>, extras: array<string, array<string, mixed>>}
+     */
+    private function validarDiagnostico(Request $request, Muestra $muestra, bool $emitir, PerfilDiagnostico $perfil, array $bloques): array
     {
         // El DatePickerInput envía las fechas como aaaa/mm/dd.
         $request->merge(['fecha_realizacion' => str_replace('/', '-', (string) $request->input('fecha_realizacion'))]);
+
+        // Con archivos el formulario llega como multipart, que no manda los
+        // arreglos vacíos: sin muestras, "muestras" ni siquiera aparece.
+        $request->mergeIfMissing(['muestras' => []]);
 
         $fechaToma = $muestra->historiaClinica?->fecha_muestra;
 
@@ -228,7 +277,7 @@ class DiagnosticosController extends Controller
                 'required', 'date',
                 $fechaToma ? 'after_or_equal:'.Carbon::parse($fechaToma)->toDateString() : null,
             ]),
-            'muestras' => [$emitir ? 'required' : 'present', 'array'],
+            'muestras' => [$emitir && $perfil->requiereMuestras() ? 'required' : 'present', 'array'],
             'muestras.*.cantidad' => ['required', 'integer', 'min:1'],
             'muestras.*.identificacion' => ['required', 'string', 'max:150'],
             'muestras.*.resultado' => ['required', Rule::in(Diagnostico::RESULTADOS)],
@@ -236,12 +285,18 @@ class DiagnosticosController extends Controller
             // Tope del HTML para no guardar basura; el límite real (16,000) es
             // sobre el texto sin formato y se revisa abajo.
             'resultado' => ['nullable', 'string', 'max:100000'],
+            // Cada bloque del perfil valida lo suyo bajo extras.{clave}.
+            ...collect($bloques)
+                ->flatMap(fn (Bloque $bloque) => collect($bloque->reglas($emitir))
+                    ->mapWithKeys(fn ($reglas, $campo) => ["extras.{$bloque->clave()}.{$campo}" => $reglas]))
+                ->all(),
         ], [
             'fecha_realizacion.after_or_equal' => 'La fecha de realización no puede ser anterior a la fecha de toma.',
             'muestras.required' => 'Captura al menos una muestra antes de emitir.',
             'muestras.*.cantidad.min' => 'La cantidad debe ser al menos 1.',
-            'muestras.*.identificacion.required' => 'Falta la identificación.',
+            'muestras.*.identificacion.required' => 'Falta el tipo.',
             'muestras.*.resultado.required' => 'Elige el resultado.',
+            'muestras.*.aretes.max' => 'Los identificadores no pueden pasar de :max caracteres.',
         ]);
 
         $total = collect($validated['muestras'])->sum('cantidad');
@@ -256,13 +311,21 @@ class DiagnosticosController extends Controller
             ->map(fn ($m, $i) => [$i, count($this->aretes($m['aretes'] ?? null)), (int) $m['cantidad']])
             ->filter(fn ($fila) => $fila[1] > 0 && $fila[1] !== $fila[2])
             ->mapWithKeys(fn ($fila) => [
-                "muestras.{$fila[0]}.aretes" => "Se capturaron {$fila[1]} aretes para {$fila[2]} muestras.",
+                "muestras.{$fila[0]}.aretes" => "Se capturaron {$fila[1]} identificadores para {$fila[2]} muestras.",
             ]);
         if ($erroresAretes->isNotEmpty()) {
             throw ValidationException::withMessages($erroresAretes->all());
         }
 
         $resultado = $this->limpiarResultado($validated['resultado'] ?? null);
+
+        // Sin muestras, lo único que dice qué se encontró es el texto.
+        if ($emitir && $resultado === null && $validated['muestras'] === []) {
+            throw ValidationException::withMessages([
+                'resultado' => 'Captura el resultado o al menos una muestra antes de emitir.',
+            ]);
+        }
+
         if ($resultado !== null && mb_strlen($this->textoPlano($resultado)) > Diagnostico::MAXIMO_RESULTADO) {
             throw ValidationException::withMessages([
                 'resultado' => 'El resultado no puede pasar de '.Diagnostico::MAXIMO_RESULTADO.' caracteres.',
@@ -281,6 +344,7 @@ class DiagnosticosController extends Controller
                 ])
                 ->values()
                 ->all(),
+            'extras' => $validated['extras'] ?? [],
         ];
     }
 
@@ -323,7 +387,7 @@ class DiagnosticosController extends Controller
         return preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) ? $fecha : null;
     }
 
-    private function puedeEntrar(User $user): bool
+    private static function puedeEntrar(User $user): bool
     {
         return collect(self::PERMISOS_LISTADO)->contains(fn ($clave) => $user->tienePermisoGranular($clave));
     }
@@ -334,16 +398,35 @@ class DiagnosticosController extends Controller
      */
     private function autorizarAnalisis(User $user, Muestra $muestra): void
     {
-        abort_unless($this->puedeEntrar($user), 403);
+        abort_unless(self::puedeAbrir($user, $muestra), 403);
+    }
+
+    /**
+     * Si el usuario puede abrir la captura del análisis. $areaIds evita
+     * consultar las áreas del usuario una vez por análisis.
+     *
+     * @param  Collection<int, int>|null  $areaIds
+     */
+    public static function puedeAbrir(User $user, Muestra $muestra, ?Collection $areaIds = null): bool
+    {
+        if (! self::puedeEntrar($user)) {
+            return false;
+        }
 
         $areaId = $muestra->servicio?->area_id;
-        abort_unless($areaId && $this->areasDe($user)->contains('id', $areaId), 403);
+        if (! $areaId || ! ($areaIds ?? self::areaIdsDe($user))->contains($areaId)) {
+            return false;
+        }
 
         $creadoPor = $muestra->diagnostico?->created_by;
-        abort_if(
-            $creadoPor && $creadoPor !== $user->id && ! $user->tienePermisoGranular('diagnosticos.consultar_de_otros'),
-            403,
-        );
+
+        return ! $creadoPor || $creadoPor === $user->id || $user->tienePermisoGranular('diagnosticos.consultar_de_otros');
+    }
+
+    /** @return Collection<int, int> */
+    public static function areaIdsDe(User $user): Collection
+    {
+        return self::areasDe($user)->pluck('id');
     }
 
     private function puedeGuardar(User $user, ?Diagnostico $diagnostico): bool
@@ -375,7 +458,7 @@ class DiagnosticosController extends Controller
      * Áreas cuyos análisis puede ver el usuario: las que tiene asignadas, o
      * todas si es administrador.
      */
-    private function areasDe(User $user)
+    private static function areasDe(User $user)
     {
         $query = $user->es_admin ? Area::query() : $user->areas();
 

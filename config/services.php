@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    // Página pública (fuera de la aplicación) a la que lleva el QR de la
+    // hoja de resultados; recibe ?folio= y consulta validacion.show.
+    'validacion' => [
+        'url' => env('VALIDACION_URL', 'https://cefppj.org.mx/validar.php'),
+    ],
+
 ];

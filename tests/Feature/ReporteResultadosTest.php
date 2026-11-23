@@ -116,6 +116,17 @@ class ReporteResultadosTest extends TestCase
         $this->assertSame(HistoriaClinica::IMPRESO_SI, $this->historia->fresh()->impreso);
     }
 
+    public function test_la_hoja_trae_las_observaciones_del_diagnostico(): void
+    {
+        $emitido = $this->analisis('PCR', Diagnostico::ESTADO_EMITIDO);
+        $emitido->diagnostico->update(['extras' => ['observaciones' => ['texto' => 'Repetir en 15 días.']]]);
+
+        $this->actingAs($this->admin)
+            ->get(route('historias-clinicas.resultados', $this->historia))
+            ->assertInertia(fn ($page) => $page
+                ->where('analisis.0.diagnostico.extras.observaciones.texto', 'Repetir en 15 días.'));
+    }
+
     public function test_requiere_permiso_para_ver_historias(): void
     {
         $this->analisis('BRT', Diagnostico::ESTADO_EMITIDO);

@@ -49,6 +49,11 @@ deployment:
     - /bin/cp ./deploy/cpanel-index.php "$WEB/index.php"
     - /bin/ln -sfn "$APP/storage/app/public" "$WEB/storage"
 
+    #    Página de validación del QR de la hoja de resultados. Vive en el
+    #    dominio principal (cefppj.org.mx), no en el subdominio de la app; se
+    #    copia sólo ese archivo para no tocar el resto del sitio.
+    - /bin/cp ./deploy/validar.php "$HOME/public_html/validar.php"
+
     - if [ -s "$HOME/.htaccess-php-handler" ]; then /bin/cat "$HOME/.htaccess-php-handler" "$WEB/.htaccess" > "$WEB/.htaccess.nuevo" && /bin/mv -f "$WEB/.htaccess.nuevo" "$WEB/.htaccess" && echo "handler de PHP repuesto en .htaccess"; else echo "AVISO - no habia handler de PHP que preservar"; fi
 
     # 4. Base de datos y cachés

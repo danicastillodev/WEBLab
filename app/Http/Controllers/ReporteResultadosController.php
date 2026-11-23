@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Diagnosticos\PerfilDiagnostico;
 use App\Models\DatosGeneral;
 use App\Models\Diagnostico;
 use App\Models\HistoriaClinica;
@@ -28,7 +29,8 @@ class ReporteResultadosController extends Controller
             'raza:id,nombre',
             'funcionZootecnica:id,nombre',
             'muestras' => fn ($q) => $q->orderBy('id'),
-            'muestras.servicio:id,clave,siglas,descripcion,metodo_id,analista_id',
+            'muestras.servicio:id,clave,siglas,descripcion,metodo_id,analista_id,area_id',
+            'muestras.servicio.area:id,perfil_diagnostico',
             'muestras.servicio.metodo:id,nombre',
             'muestras.servicio.normas:id,nombre,descripcion',
             'muestras.servicio.analista:id,nombre',
@@ -60,6 +62,15 @@ class ReporteResultadosController extends Controller
         });
 
         $emitidas->each(fn ($m) => $m->diagnostico->impresiones++);
+
+        // Las áreas cuyo perfil lo pide llevan el QR para validar el
+        // resultado; el folio se crea la primera vez que se imprime.
+        $emitidas->each(function ($m) {
+            $perfil = $m->servicio?->area?->perfil_diagnostico ?? PerfilDiagnostico::General;
+            $m->setAttribute('url_validacion', $perfil->llevaCodigoQr()
+                ? config('services.validacion.url').'?folio='.$m->diagnostico->asegurarFolioValidacion()
+                : null);
+        });
 
         return Inertia::render('HistoriasClinicas/Resultados', [
             'historia' => $historiaClinica->only([

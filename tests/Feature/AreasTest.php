@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Diagnosticos\PerfilDiagnostico;
 use App\Models\Area;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -120,5 +121,29 @@ class AreasTest extends TestCase
         $this->assertDatabaseMissing('areas', ['id' => $area->id]);
         $this->assertDatabaseMissing('area_user', ['area_id' => $area->id]);
         $this->assertDatabaseHas('users', ['id' => $ana->id]);
+    }
+
+    public function test_el_area_guarda_su_perfil_de_captura_de_diagnostico(): void
+    {
+        $this->actingAs($this->admin())
+            ->post(route('areas.store'), ['nombre' => 'Brucella', 'perfil_diagnostico' => 'brucella'])
+            ->assertRedirect(route('areas.index'));
+
+        $area = Area::where('nombre', 'Brucella')->firstOrFail();
+        $this->assertSame(PerfilDiagnostico::Brucella, $area->perfil_diagnostico);
+
+        $this->actingAs($this->admin())
+            ->patch(route('areas.update', $area), ['nombre' => 'Brucella', 'perfil_diagnostico' => 'general'])
+            ->assertRedirect(route('areas.index'));
+        $this->assertSame(PerfilDiagnostico::General, $area->fresh()->perfil_diagnostico);
+
+        $this->actingAs($this->admin())
+            ->patch(route('areas.update', $area), ['nombre' => 'Brucella', 'perfil_diagnostico' => 'no-existe'])
+            ->assertSessionHasErrors('perfil_diagnostico');
+    }
+
+    public function test_un_area_nueva_usa_el_perfil_general(): void
+    {
+        $this->assertSame(PerfilDiagnostico::General, Area::create(['nombre' => 'PCR'])->fresh()->perfil_diagnostico);
     }
 }

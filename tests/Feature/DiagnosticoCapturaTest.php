@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Diagnosticos\Bloques\InformacionAdicional;
+use App\Diagnosticos\Bloques\Observaciones;
+use App\Diagnosticos\PerfilDiagnostico;
 use App\Models\Area;
 use App\Models\Diagnostico;
 use App\Models\Direccion;
@@ -16,6 +19,8 @@ use App\Models\Servicio;
 use App\Models\TipoMuestra;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -398,5 +403,402 @@ class DiagnosticoCapturaTest extends TestCase
         $this->actingAs($this->analista())->patch(route('diagnosticos.cancelar', $segundo));
 
         $this->assertSame(HistoriaClinica::ESTADO_PENDIENTE, $primero->historiaClinica->fresh()->estado);
+    }
+
+    public function test_la_captura_trae_los_bloques_del_perfil_del_area(): void
+    {
+        $muestra = $this->analisis();
+        $user = $this->analista();
+
+        $this->actingAs($user)->get(route('diagnosticos.edit', $muestra))
+            ->assertInertia(fn ($page) => $page
+                ->where('perfil.clave', 'general')
+                ->where('perfil.bloques', []));
+
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Brucella]);
+
+        $this->actingAs($user)->get(route('diagnosticos.edit', $muestra))
+            ->assertInertia(fn ($page) => $page
+                ->where('perfil.clave', 'brucella')
+                ->where('perfil.bloques.0.clave', 'generador_brucella'));
+    }
+
+    public function test_cada_bloque_tiene_su_componente(): void
+    {
+        $registro = file_get_contents(resource_path('js/Pages/Diagnosticos/Bloques/index.js'));
+
+        foreach (PerfilDiagnostico::cases() as $perfil) {
+            foreach ($perfil->bloques() as $bloque) {
+                $this->assertStringContainsString("{$bloque->clave()}:", $registro, "Falta registrar el componente de {$bloque->clave()}.");
+            }
+        }
+    }
+
+    public function test_pcr_guarda_las_observaciones_y_las_trae_al_abrir(): void
+    {
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Pcr]);
+        $muestra = $this->analisis();
+        $user = $this->analista();
+
+        $this->actingAs($user)
+            ->put(route('diagnosticos.guardar', $muestra), $this->datos([
+                'extras' => ['observaciones' => ['texto' => 'Muestra ligeramente hemolizada.']],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(
+            ['observaciones' => ['texto' => 'Muestra ligeramente hemolizada.']],
+            $muestra->fresh()->diagnostico->extras,
+        );
+
+        $this->actingAs($user)->get(route('diagnosticos.edit', $muestra))
+            ->assertInertia(fn ($page) => $page
+                ->where('perfil.bloques.0.clave', 'observaciones')
+                ->where('perfil.bloques.0.valor.texto', 'Muestra ligeramente hemolizada.')
+                ->where('perfil.bloques.0.props.maximo', Observaciones::MAXIMO));
+    }
+
+    public function test_las_observaciones_tienen_un_maximo(): void
+    {
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Pcr]);
+        $muestra = $this->analisis();
+
+        $this->actingAs($this->analista())
+            ->put(route('diagnosticos.guardar', $muestra), $this->datos([
+                'extras' => ['observaciones' => ['texto' => str_repeat('a', Observaciones::MAXIMO + 1)]],
+            ]))
+            ->assertSessionHasErrors('extras.observaciones.texto');
+    }
+
+    public function test_un_area_sin_el_bloque_no_guarda_sus_datos(): void
+    {
+        $muestra = $this->analisis();
+
+        $this->actingAs($this->analista())
+            ->put(route('diagnosticos.guardar', $muestra), $this->datos([
+                'extras' => ['observaciones' => ['texto' => 'No debería guardarse']],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertNull($muestra->fresh()->diagnostico->extras);
+    }
+
+    public function test_serologia_trae_plantillas_observaciones_e_informacion_adicional(): void
+    {
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Serologia]);
+
+        $this->actingAs($this->analista())->get(route('diagnosticos.edit', $this->analisis()))
+            ->assertInertia(fn ($page) => $page
+                ->where('perfil.bloques.0.clave', 'plantilla_resultado')
+                ->where('perfil.bloques.0.props.plantillas.0.muestra_plural', 'SUEROS SANGUINEOS')
+                ->where('perfil.bloques.1.clave', 'observaciones')
+                ->where('perfil.bloques.2.clave', 'informacion_adicional')
+                ->where('perfil.bloques.2.props.archivos', []));
+    }
+
+    public function test_serologia_guarda_archivos_y_se_descargan(): void
+    {
+        Storage::fake(InformacionAdicional::DISCO);
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Serologia]);
+        $muestra = $this->analisis();
+        $user = $this->analista();
+
+        $this->actingAs($user)
+            ->put(route('diagnosticos.guardar', $muestra), $this->datos([
+                'extras' => [
+                    'observaciones' => ['texto' => 'Sueros lipémicos.'],
+                    'informacion_adicional' => ['nuevos' => [UploadedFile::fake()->create('lecturas.pdf', 200, 'application/pdf')]],
+                ],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $extras = $muestra->fresh()->diagnostico->extras;
+        $this->assertSame('Sueros lipémicos.', $extras['observaciones']['texto']);
+        $archivo = $extras['informacion_adicional']['archivos'][0];
+        $this->assertSame('lecturas.pdf', $archivo['nombre']);
+        Storage::disk(InformacionAdicional::DISCO)->assertExists($archivo['ruta']);
+
+        $this->actingAs($user)->get(route('diagnosticos.edit', $muestra))
+            ->assertInertia(fn ($page) => $page
+                ->where('perfil.bloques.2.valor.conservar', [$archivo['id']])
+                ->where('perfil.bloques.2.props.archivos.0.nombre', 'lecturas.pdf')
+                ->missing('perfil.bloques.2.props.archivos.0.ruta'));
+
+        $this->actingAs($user)->get(route('diagnosticos.archivo', [$muestra, $archivo['id']]))
+            ->assertOk()
+            ->assertDownload('lecturas.pdf');
+
+        $this->actingAs($user)->get(route('diagnosticos.archivo', [$muestra, 'no-existe']))
+            ->assertNotFound();
+    }
+
+    public function test_quitar_un_archivo_lo_borra_al_guardar(): void
+    {
+        Storage::fake(InformacionAdicional::DISCO);
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Serologia]);
+        $muestra = $this->analisis();
+        $user = $this->analista();
+
+        $this->actingAs($user)->put(route('diagnosticos.guardar', $muestra), $this->datos([
+            'extras' => ['informacion_adicional' => ['nuevos' => [
+                UploadedFile::fake()->image('foto.jpg'),
+                UploadedFile::fake()->create('equipo.xlsx', 50),
+            ]]],
+        ]))->assertSessionHasNoErrors();
+
+        [$foto, $equipo] = $muestra->fresh()->diagnostico->extras['informacion_adicional']['archivos'];
+
+        $this->actingAs($user)->put(route('diagnosticos.guardar', $muestra), $this->datos([
+            'extras' => ['informacion_adicional' => ['conservar' => [$equipo['id']]]],
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertSame([$equipo], $muestra->fresh()->diagnostico->extras['informacion_adicional']['archivos']);
+        Storage::disk(InformacionAdicional::DISCO)->assertMissing($foto['ruta']);
+        Storage::disk(InformacionAdicional::DISCO)->assertExists($equipo['ruta']);
+    }
+
+    public function test_los_archivos_tienen_tipo_y_tamano_maximo(): void
+    {
+        Storage::fake(InformacionAdicional::DISCO);
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Serologia]);
+        $muestra = $this->analisis();
+
+        $this->actingAs($this->analista())->put(route('diagnosticos.guardar', $muestra), $this->datos([
+            'extras' => ['informacion_adicional' => ['nuevos' => [
+                UploadedFile::fake()->create('script.exe', 10),
+                UploadedFile::fake()->create('grande.pdf', InformacionAdicional::MAXIMO_KB + 1, 'application/pdf'),
+            ]]],
+        ]))->assertSessionHasErrors(['extras.informacion_adicional.nuevos.0', 'extras.informacion_adicional.nuevos.1']);
+    }
+
+    public function test_el_archivo_se_descarga_solo_con_acceso_al_analisis(): void
+    {
+        Storage::fake(InformacionAdicional::DISCO);
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Serologia]);
+        $muestra = $this->analisis();
+
+        $this->actingAs($this->analista())->put(route('diagnosticos.guardar', $muestra), $this->datos([
+            'extras' => ['informacion_adicional' => ['nuevos' => [UploadedFile::fake()->create('a.pdf', 5, 'application/pdf')]]],
+        ]));
+        $id = $muestra->fresh()->diagnostico->extras['informacion_adicional']['archivos'][0]['id'];
+
+        $otraArea = User::factory()->create(['es_admin' => false]);
+        $otraArea->permisosGranulares()->create(['clave' => 'diagnosticos.agregar']);
+
+        $this->actingAs($otraArea)->get(route('diagnosticos.archivo', [$muestra, $id]))->assertForbidden();
+    }
+
+    public function test_guardar_por_post_con_method_put_sin_muestras(): void
+    {
+        $muestra = $this->analisis();
+
+        // Así llega el multipart del navegador: POST con _method y sin el arreglo vacío.
+        $this->actingAs($this->analista())
+            ->post(route('diagnosticos.guardar', $muestra), ['_method' => 'put', 'accion' => 'guardar', 'fecha_realizacion' => '2026/10/28'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(Diagnostico::ESTADO_EN_PROCESO, $muestra->fresh()->diagnostico->estado);
+    }
+
+    public function test_cada_area_del_sistema_anterior_trae_sus_bloques(): void
+    {
+        $esperados = [
+            'patologia' => ['hallazgos', 'observaciones', 'informacion_adicional'],
+            'bacteriologia' => ['aislamientos', 'antibiograma', 'observaciones', 'informacion_adicional'],
+            'virologia' => ['aislamiento_viral', 'titulos_hi', 'observaciones'],
+            'toxicologia' => ['beta_agonistas', 'observaciones'],
+            'tuberculosis' => ['cultivo_micobacterias', 'observaciones', 'informacion_adicional'],
+            'recepcion' => ['eliminacion', 'observaciones'],
+        ];
+
+        foreach ($esperados as $perfil => $claves) {
+            $this->assertSame($claves, array_map(
+                fn ($b) => $b->clave(),
+                PerfilDiagnostico::from($perfil)->bloques(),
+            ), "Bloques de {$perfil}.");
+        }
+    }
+
+    public function test_patologia_emite_sin_muestras_con_hallazgos_y_resultado(): void
+    {
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Patologia]);
+        $muestra = $this->analisis();
+
+        $this->actingAs($this->analista())
+            ->put(route('diagnosticos.guardar', $muestra), $this->datos([
+                'accion' => 'emitir',
+                'muestras' => [],
+                'extras' => ['hallazgos' => ['texto' => 'Pulmón con consolidación craneoventral.']],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $diagnostico = $muestra->fresh()->diagnostico;
+        $this->assertSame(Diagnostico::ESTADO_EMITIDO, $diagnostico->estado);
+        $this->assertSame('Pulmón con consolidación craneoventral.', $diagnostico->extras['hallazgos']['texto']);
+    }
+
+    public function test_sin_muestras_no_se_emite_sin_texto_del_resultado(): void
+    {
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Patologia]);
+        $muestra = $this->analisis();
+
+        $this->actingAs($this->analista())
+            ->put(route('diagnosticos.guardar', $muestra), $this->datos(['accion' => 'emitir', 'muestras' => [], 'resultado' => '']))
+            ->assertSessionHasErrors('resultado');
+
+        $this->assertNull($muestra->fresh()->diagnostico);
+    }
+
+    public function test_bacteriologia_guarda_aislamientos_y_antibiograma(): void
+    {
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Bacteriologia]);
+        $muestra = $this->analisis();
+        $user = $this->analista();
+
+        $this->actingAs($user)
+            ->put(route('diagnosticos.guardar', $muestra), $this->datos([
+                'extras' => [
+                    'aislamientos' => ['filas' => [['muestra' => 'PULMÓN', 'microorganismo' => 'Pasteurella multocida']]],
+                    'antibiograma' => [
+                        'microorganismo' => 'Pasteurella multocida',
+                        'filas' => [
+                            ['antibiotico' => 'Enrofloxacina', 'halo' => '24', 'interpretacion' => 'S'],
+                            ['antibiotico' => 'Ampicilina', 'halo' => '', 'interpretacion' => 'R'],
+                        ],
+                    ],
+                ],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $extras = $muestra->fresh()->diagnostico->extras;
+        $this->assertSame('Pasteurella multocida', $extras['aislamientos']['filas'][0]['microorganismo']);
+        $this->assertSame(24, $extras['antibiograma']['filas'][0]['halo']);
+        $this->assertNull($extras['antibiograma']['filas'][1]['halo']);
+
+        $this->actingAs($user)->get(route('diagnosticos.edit', $muestra))
+            ->assertInertia(fn ($page) => $page
+                ->where('perfil.bloques.1.clave', 'antibiograma')
+                ->where('perfil.bloques.1.valor.filas.1.interpretacion', 'R'));
+    }
+
+    public function test_el_antibiograma_valida_la_interpretacion_y_pide_el_microorganismo(): void
+    {
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Bacteriologia]);
+
+        $this->actingAs($this->analista())
+            ->put(route('diagnosticos.guardar', $this->analisis()), $this->datos([
+                'extras' => ['antibiograma' => ['microorganismo' => '', 'filas' => [['antibiotico' => 'Tetraciclina', 'interpretacion' => 'X']]]],
+            ]))
+            ->assertSessionHasErrors(['extras.antibiograma.microorganismo', 'extras.antibiograma.filas.0.interpretacion']);
+    }
+
+    public function test_virologia_guarda_aislamiento_y_titulos_validos(): void
+    {
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Virologia]);
+        $muestra = $this->analisis();
+        $user = $this->analista();
+
+        $this->actingAs($user)
+            ->put(route('diagnosticos.guardar', $muestra), $this->datos([
+                'extras' => [
+                    'aislamiento_viral' => ['pases' => '2', 'hemoaglutinacion' => 'negativa', 'virus' => ''],
+                    'titulos_hi' => ['filas' => [['identificacion' => 'AVE 1', 'titulo' => '64'], ['identificacion' => 'AVE 2', 'titulo' => '0']]],
+                ],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $extras = $muestra->fresh()->diagnostico->extras;
+        $this->assertSame(['pases' => 2, 'hemoaglutinacion' => 'negativa', 'virus' => null], $extras['aislamiento_viral']);
+        $this->assertSame([64, 0], array_column($extras['titulos_hi']['filas'], 'titulo'));
+
+        $this->actingAs($user)
+            ->put(route('diagnosticos.guardar', $muestra), $this->datos([
+                'extras' => ['titulos_hi' => ['filas' => [['identificacion' => 'AVE 1', 'titulo' => '50']]]],
+            ]))
+            ->assertSessionHasErrors('extras.titulos_hi.filas.0.titulo');
+    }
+
+    public function test_toxicologia_guarda_concentraciones_con_su_punto_de_corte(): void
+    {
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Toxicologia]);
+        $muestra = $this->analisis();
+        $user = $this->analista();
+
+        $this->actingAs($user)->get(route('diagnosticos.edit', $muestra))
+            ->assertInertia(fn ($page) => $page->where('perfil.bloques.0.valor.analito', 'CLENBUTEROL'));
+
+        $this->actingAs($user)
+            ->put(route('diagnosticos.guardar', $muestra), $this->datos([
+                'extras' => ['beta_agonistas' => [
+                    'analito' => 'CLENBUTEROL',
+                    'punto_corte' => '0.5',
+                    'filas' => [['identificacion' => 'A-1', 'concentracion' => '0.12'], ['identificacion' => 'A-2', 'concentracion' => '2.1']],
+                ]],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $beta = $muestra->fresh()->diagnostico->extras['beta_agonistas'];
+        $this->assertSame(0.5, $beta['punto_corte']);
+        $this->assertSame([0.12, 2.1], array_column($beta['filas'], 'concentracion'));
+
+        $this->actingAs($user)
+            ->put(route('diagnosticos.guardar', $muestra), $this->datos([
+                'extras' => ['beta_agonistas' => ['analito' => 'CLENBUTEROL', 'punto_corte' => '', 'filas' => [['identificacion' => 'A-1', 'concentracion' => '1']]]],
+            ]))
+            ->assertSessionHasErrors('extras.beta_agonistas.punto_corte');
+    }
+
+    public function test_tuberculosis_pide_la_identificacion_al_emitir(): void
+    {
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Tuberculosis]);
+        $muestra = $this->analisis();
+        $user = $this->analista();
+        $cultivo = [
+            'baciloscopia' => 'negativa',
+            'stonebrink' => 'con_crecimiento',
+            'lowenstein_jensen' => 'sin_crecimiento',
+            'semanas' => '8',
+            'bioquimicas' => ['niacina' => 'negativa', 'nitratos' => 'negativa', 'tch' => ''],
+            'identificacion' => '',
+        ];
+
+        $this->actingAs($user)
+            ->put(route('diagnosticos.guardar', $muestra), $this->datos([
+                'accion' => 'emitir', 'muestras' => [], 'extras' => ['cultivo_micobacterias' => $cultivo],
+            ]))
+            ->assertSessionHasErrors('extras.cultivo_micobacterias.identificacion');
+
+        $cultivo['identificacion'] = 'Mycobacterium bovis';
+        $this->actingAs($user)
+            ->put(route('diagnosticos.guardar', $muestra), $this->datos([
+                'accion' => 'emitir', 'muestras' => [], 'extras' => ['cultivo_micobacterias' => $cultivo],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $guardado = $muestra->fresh()->diagnostico->extras['cultivo_micobacterias'];
+        $this->assertSame('Mycobacterium bovis', $guardado['identificacion']);
+        $this->assertSame(['niacina' => 'negativa', 'nitratos' => 'negativa'], $guardado['bioquimicas']);
+        $this->assertSame(8, $guardado['semanas']);
+    }
+
+    public function test_recepcion_pide_el_peso_al_emitir(): void
+    {
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Recepcion]);
+        $muestra = $this->analisis();
+        $user = $this->analista();
+
+        $this->actingAs($user)
+            ->put(route('diagnosticos.guardar', $muestra), $this->datos([
+                'accion' => 'emitir', 'muestras' => [], 'extras' => ['eliminacion' => ['peso_kg' => '', 'manifiesto' => '']],
+            ]))
+            ->assertSessionHasErrors('extras.eliminacion.peso_kg');
+
+        $this->actingAs($user)
+            ->put(route('diagnosticos.guardar', $muestra), $this->datos([
+                'accion' => 'emitir', 'muestras' => [], 'extras' => ['eliminacion' => ['peso_kg' => '12.5', 'manifiesto' => 'M-001']],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(['peso_kg' => 12.5, 'manifiesto' => 'M-001'], $muestra->fresh()->diagnostico->extras['eliminacion']);
     }
 }

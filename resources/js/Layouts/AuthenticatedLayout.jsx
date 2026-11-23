@@ -171,7 +171,7 @@ export default function AuthenticatedLayout({ header, children }) {
             etiqueta: 'Catálogos',
             activo: actual(
                 'propietarios.*', 'municipios.index', 'estados.index', 'especies.*', 'razas.index',
-                'pruebas.index', 'funcion-zootecnicas.*', 'metodos.*', 'tipos-muestra.*',
+                'pruebas.index', 'funcion-zootecnicas.*', 'metodos.*', 'tipos-muestra.*', 'plantillas-resultado.*',
             ),
             enlaces: [
                 ['propietarios',       'Propietarios',           'propietarios.*', UserIcon],
@@ -183,6 +183,7 @@ export default function AuthenticatedLayout({ header, children }) {
                 ['funcion-zootecnicas','Funciones Zootécnicas',  'funcion-zootecnicas.*', BriefcaseIcon],
                 ['metodos',            'Métodos',                'metodos.*', ClipboardDocumentCheckIcon],
                 ['tipos-muestra',      'Tipos de Muestra',       'tipos-muestra.*', EyeDropperIcon],
+                ['plantillas-resultado', 'Plantillas de Resultado', 'plantillas-resultado.*', DocumentTextIcon],
             ].map(([modulo, etiqueta, patron, icono]) => enlace(etiqueta, `${modulo}.index`, actual(patron), puedeVer(modulo), icono)),
         },
         {

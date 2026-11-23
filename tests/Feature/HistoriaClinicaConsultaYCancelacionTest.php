@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\VerificarPermiso;
+use App\Models\Area;
 use App\Models\Diagnostico;
 use App\Models\Direccion;
 use App\Models\Especie;
@@ -99,6 +101,7 @@ class HistoriaClinicaConsultaYCancelacionTest extends TestCase
             'muestra_id' => $muestra->id,
             'fecha_realizacion' => '2026-11-10',
             'resultado' => '<p>3 sueros negativos</p>',
+            'extras' => ['observaciones' => ['texto' => 'Repetir en 15 días.']],
             'estado' => Diagnostico::ESTADO_EN_PROCESO,
             'created_by' => $capturo->id,
         ]);
@@ -114,7 +117,43 @@ class HistoriaClinicaConsultaYCancelacionTest extends TestCase
                 ->where('historia.muestras.0.diagnostico.resultado', '<p>3 sueros negativos</p>')
                 ->where('historia.muestras.0.diagnostico.muestras.0.aretes', '1 2 3')
                 ->where('historia.muestras.0.diagnostico.creado_por.name', 'Analista Uno')
+                ->where('historia.muestras.0.diagnostico.extras.observaciones.texto', 'Repetir en 15 días.')
             );
+    }
+
+    public function test_solo_se_ofrece_abrir_el_diagnostico_de_los_analisis_que_el_usuario_puede_capturar(): void
+    {
+        $historia = $this->historia();
+        $suya = Area::create(['nombre' => 'Serología']);
+        $otra = Area::create(['nombre' => 'Parasitología']);
+        $deSuArea = $historia->muestras()->create([
+            'servicio_id' => Servicio::create(['clave' => 'BRT', 'descripcion' => 'Brucella', 'activo' => true, 'area_id' => $suya->id])->id,
+            'cantidad' => 1,
+        ]);
+        $historia->muestras()->create([
+            'servicio_id' => Servicio::create(['clave' => 'COPRO', 'descripcion' => 'Coprológico', 'activo' => true, 'area_id' => $otra->id])->id,
+            'cantidad' => 1,
+        ]);
+
+        $analista = User::factory()->create(['es_admin' => false]);
+        $analista->permisosGranulares()->create(['clave' => 'diagnosticos.agregar']);
+        $analista->areas()->attach($suya->id);
+        $sinPermiso = User::factory()->create(['es_admin' => false]);
+        $sinPermiso->areas()->attach($suya->id);
+
+        // Aquí sólo importa la bandera, no el permiso de ver historias.
+        $this->withoutMiddleware(VerificarPermiso::class);
+        $banderas = fn (User $user) => $this->actingAs($user)
+            ->get(route('historias-clinicas.show', $historia))
+            ->assertOk()
+            ->inertiaProps('historia.muestras');
+
+        [$propia, $ajena] = $banderas($analista);
+        $this->assertSame($deSuArea->id, $propia['id']);
+        $this->assertTrue($propia['puede_abrir_diagnostico']);
+        $this->assertFalse($ajena['puede_abrir_diagnostico']);
+
+        $this->assertSame([false, false], array_column($banderas($sinPermiso), 'puede_abrir_diagnostico'));
     }
 
     public function test_cancelar_cambia_el_estado_en_vez_de_borrar_el_registro(): void

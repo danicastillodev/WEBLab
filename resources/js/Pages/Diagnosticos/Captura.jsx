@@ -1,40 +1,16 @@
 import DatePickerInput from '@/Components/DatePickerInput';
 import InputError from '@/Components/InputError';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { SparklesIcon } from '@heroicons/react/24/outline';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
+import { listaAretes } from './_aretes';
+import { BLOQUES } from './Bloques';
 import { EstadoAnalisis } from './_estados';
 
 const ETIQUETAS_RESULTADO = { negativo: 'Negativo', positivo: 'Positivo', sospechoso: 'Sospechoso' };
 
 const filaVacia = () => ({ cantidad: '', identificacion: '', resultado: '', aretes: '' });
 const estaVacia = (m) => !m.cantidad && !m.identificacion && !m.resultado && !m.aretes;
-
-const escaparHtml = (texto) => String(texto)
-    .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-
-/**
- * Una línea de resultado por muestra capturada:
- * "3 SUERO SANGUINEO negativos a Brucella por la prueba de Tarjeta".
- * El resultado va en plural cuando la cantidad es mayor a 1.
- */
-function lineaResultado(m, bacteria, prueba) {
-    const cantidad = parseInt(m.cantidad, 10);
-    const resultado = cantidad > 1 ? `${m.resultado}s` : m.resultado;
-    return `${cantidad} ${m.identificacion} ${resultado} a ${bacteria} por la prueba de ${prueba}`;
-}
-
-/**
- * Aretes como lista, separados por espacios, comas o punto y coma:
- * "12334 12335 12336" → "[12334, 12335, 12336]". Vacío si no se capturaron.
- */
-const listaAretes = (aretes) => String(aretes ?? '').split(/[\s,;]+/).filter(Boolean);
-
-function aretesEnLinea(aretes) {
-    const lista = listaAretes(aretes);
-    return lista.length ? `[${lista.join(', ')}]` : '';
-}
 
 /** "2026-08-25" (o con hora) → "25/08/2026". */
 function formatFecha(valor) {
@@ -128,13 +104,13 @@ function EditorResultado({ valor, onChange, maximo, deshabilitado }) {
     );
 }
 
-export default function Captura({ analisis, diagnostico, resultados, maximoResultado, permisos }) {
+export default function Captura({ analisis, diagnostico, perfil, resultados, maximoResultado, permisos }) {
     const { flash } = usePage().props;
     const historia = analisis.historia_clinica;
     const tipoMuestra = analisis.tipo_muestra?.nombre ?? '';
     const editable = permisos.guardar || permisos.emitir;
 
-    const { data, setData, put, transform, processing, errors, isDirty } = useForm({
+    const { data, setData, post, transform, processing, errors, isDirty } = useForm({
         fecha_realizacion: aPicker(diagnostico?.fecha_realizacion) || hoy(),
         // Un diagnóstico nuevo arranca con una fila lista para capturar.
         muestras: diagnostico?.muestras?.length
@@ -143,6 +119,8 @@ export default function Captura({ analisis, diagnostico, resultados, maximoResul
             }))
             : editable ? [filaVacia()] : [],
         resultado: diagnostico?.resultado ?? '',
+        // Datos de los bloques del perfil del área, por clave.
+        extras: Object.fromEntries(perfil.bloques.map((b) => [b.clave, b.valor ?? {}])),
     });
 
     const capturadas = data.muestras.reduce((suma, m) => suma + (parseInt(m.cantidad, 10) || 0), 0);
@@ -166,31 +144,50 @@ export default function Captura({ analisis, diagnostico, resultados, maximoResul
     function enviar(accion) {
         // Las filas que quedaron sin tocar no se mandan, para que guardar sin
         // capturar muestras no falle por la fila vacía inicial.
-        transform((d) => ({ ...d, accion, muestras: d.muestras.filter((m) => !estaVacia(m)) }));
-        put(route('diagnosticos.guardar', analisis.id), { preserveScroll: true });
+        // Va por POST con _method=put: si un bloque trae archivos se envía
+        // como multipart, y PHP no lee multipart en un PUT.
+        transform((d) => ({ ...d, _method: 'put', accion, muestras: d.muestras.filter((m) => !estaVacia(m)) }));
+        post(route('diagnosticos.guardar', analisis.id), { preserveScroll: true });
     }
 
-    // Bacteria y prueba sólo sirven para armar el texto del resultado; no se
-    // guardan. Al generar, el editor se vuelve a montar con el texto nuevo.
-    const [bacteria, setBacteria] = useState('');
-    const [prueba, setPrueba] = useState('');
+    // Al reemplazar el resultado desde un bloque, el editor se vuelve a montar
+    // con el texto nuevo.
     const [versionEditor, setVersionEditor] = useState(0);
 
-    const filasCompletas = data.muestras.filter((m) => parseInt(m.cantidad, 10) > 0 && m.identificacion && m.resultado);
-    const puedeGenerar = bacteria.trim() !== '' && prueba.trim() !== '' && filasCompletas.length > 0;
-
-    function generarResultado() {
-        const textoActual = data.resultado.replace(/<[^>]*>/g, '').trim();
-        if (textoActual && !confirm('Se reemplazará el texto actual del resultado. ¿Continuar?')) return;
-
-        const html = filasCompletas
-            // Cada muestra: su línea de resultado y, debajo, sus aretes si los tiene.
-            .flatMap((m) => [lineaResultado(m, bacteria.trim(), prueba.trim()), aretesEnLinea(m.aretes)])
-            .filter(Boolean)
-            .map(escaparHtml)
-            .join('<br>');
+    function reemplazarResultado(html) {
         setData('resultado', html);
         setVersionEditor((v) => v + 1);
+    }
+
+    // Un bloque que calcula las muestras (ej. β-agonistas) reemplaza la tabla completa.
+    const reemplazarMuestras = (filas) => setData((d) => ({ ...d, muestras: filas.length ? filas : [filaVacia()] }));
+
+    // Los bloques del perfil del área que van en esa parte del formulario.
+    function bloquesEn(ubicacion) {
+        return perfil.bloques.map(({ clave, props }) => {
+            const registro = BLOQUES[clave];
+            if (registro?.ubicacion !== ubicacion) return null;
+            const Bloque = registro.componente;
+            const prefijo = `extras.${clave}.`;
+            return (
+                <Bloque
+                    key={clave}
+                    props={props}
+                    valor={data.extras[clave] ?? {}}
+                    onChange={(valor) => setData('extras', { ...data.extras, [clave]: valor })}
+                    errores={Object.fromEntries(Object.entries(errors)
+                        .filter(([k]) => k.startsWith(prefijo))
+                        .map(([k, v]) => [k.slice(prefijo.length), v]))}
+                    editable={editable}
+                    muestras={data.muestras}
+                    resultado={data.resultado}
+                    reemplazarResultado={reemplazarResultado}
+                    reemplazarMuestras={reemplazarMuestras}
+                    tipoMuestra={tipoMuestra}
+                    celda={celda}
+                />
+            );
+        });
     }
 
     function cancelar() {
@@ -285,9 +282,9 @@ export default function Captura({ analisis, diagnostico, resultados, maximoResul
                                 <thead className="bg-gray-50">
                                     <tr>
                                         <th className={`${th} w-24`}>Cantidad</th>
-                                        <th className={th}>Ident.</th>
+                                        <th className={th}>Tipo</th>
                                         <th className={`${th} w-40`}>Resultado</th>
-                                        <th className={th}>Aretes</th>
+                                        <th className={th}>Identificadores</th>
                                         {editable && <th className="w-10" />}
                                     </tr>
                                 </thead>
@@ -322,7 +319,7 @@ export default function Captura({ analisis, diagnostico, resultados, maximoResul
                                                     const aretes = listaAretes(m.aretes).length;
                                                     const cantidad = parseInt(m.cantidad, 10) || 0;
                                                     return aretes > 0 && aretes !== cantidad ? (
-                                                        <p className="mt-0.5 text-xs text-red-600">{aretes} aretes para {cantidad} muestras</p>
+                                                        <p className="mt-0.5 text-xs text-red-600">{aretes} identificadores para {cantidad} muestras</p>
                                                     ) : null;
                                                 })()}
                                             </td>
@@ -351,30 +348,11 @@ export default function Captura({ analisis, diagnostico, resultados, maximoResul
                             )}
                         </div>
 
+                        {bloquesEn('despues_de_las_muestras')}
+
                         <div className="mt-6">
                             <p className="mb-1 text-xs font-medium uppercase tracking-wider text-gray-500">Resultado</p>
-                            {editable && (
-                                <div className="mb-2 flex flex-wrap items-end gap-2">
-                                    <div className="min-w-[10rem] flex-1">
-                                        <label htmlFor="bacteria" className="mb-1 block text-xs font-medium text-gray-600">Bacteria</label>
-                                        <input id="bacteria" type="text" value={bacteria} onChange={(e) => setBacteria(e.target.value)} className={celda} />
-                                    </div>
-                                    <div className="min-w-[10rem] flex-1">
-                                        <label htmlFor="prueba" className="mb-1 block text-xs font-medium text-gray-600">Prueba</label>
-                                        <input id="prueba" type="text" value={prueba} onChange={(e) => setPrueba(e.target.value)} className={celda} />
-                                    </div>
-                                    <button
-                                        type="button"
-                                        onClick={generarResultado}
-                                        disabled={!puedeGenerar}
-                                        title={puedeGenerar ? 'Generar el texto del resultado' : 'Captura bacteria, prueba y al menos una muestra completa'}
-                                        aria-label="Generar el texto del resultado"
-                                        className="rounded-md bg-brand p-2 text-white hover:bg-brand-hover disabled:opacity-40"
-                                    >
-                                        <SparklesIcon className="h-5 w-5" aria-hidden="true" />
-                                    </button>
-                                </div>
-                            )}
+                            {bloquesEn('antes_del_resultado')}
                             <EditorResultado
                                 key={versionEditor}
                                 valor={data.resultado}
@@ -384,6 +362,8 @@ export default function Captura({ analisis, diagnostico, resultados, maximoResul
                             />
                             <InputError message={errors.resultado} className="mt-1" />
                         </div>
+
+                        {bloquesEn('despues_del_resultado')}
 
                         <div className="mt-6 flex flex-wrap items-end gap-3 border-t border-gray-200 pt-4">
                             <div className="flex flex-col items-start gap-3">
