@@ -1,7 +1,8 @@
+import BuscadorCatalogo from '@/Components/BuscadorCatalogo';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 
-export default function Index({ pruebas }) {
+export default function Index({ pruebas, filtros = {} }) {
     const { flash } = usePage().props;
 
     function handleDelete(prueba) {
@@ -34,6 +35,12 @@ export default function Index({ pruebas }) {
                         </div>
                     )}
 
+                    <BuscadorCatalogo
+                        ruta="pruebas.index"
+                        valorInicial={filtros.buscar}
+                        placeholder="Prueba, especie o producto"
+                    />
+
                     <div className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
                         <table className="min-w-full divide-y divide-gray-200">
                             <thead className="bg-gray-50">
@@ -47,7 +54,7 @@ export default function Index({ pruebas }) {
                                 {pruebas.data.length === 0 && (
                                     <tr>
                                         <td colSpan={3} className="px-6 py-4 text-center text-sm text-gray-500">
-                                            Aún no hay pruebas.
+                                            {filtros.buscar ? 'Ninguna prueba coincide con la búsqueda.' : 'Aún no hay pruebas.'}
                                         </td>
                                     </tr>
                                 )}

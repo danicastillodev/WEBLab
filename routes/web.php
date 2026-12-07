@@ -13,18 +13,22 @@ use App\Http\Controllers\HistoriasClinicasController;
 use App\Http\Controllers\MantenimientoBaseDatosController;
 use App\Http\Controllers\MetodosController;
 use App\Http\Controllers\MunicipiosController;
+use App\Http\Controllers\NotasAbonoController;
 use App\Http\Controllers\NotasPagoController;
 use App\Http\Controllers\ParametrosOperacionController;
+use App\Http\Controllers\PlantillasResultadoController;
 use App\Http\Controllers\ProductosController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PropietariosController;
 use App\Http\Controllers\PruebasController;
 use App\Http\Controllers\RazasController;
+use App\Http\Controllers\ReporteMovimientosNotasPagoController;
 use App\Http\Controllers\ReporteResultadosController;
 use App\Http\Controllers\RolController;
 use App\Http\Controllers\ServiciosController;
 use App\Http\Controllers\TiposMuestraController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\ValidacionResultadoController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -38,6 +42,15 @@ Route::get('/', function () {
 Route::get('/dashboard', function () {
     return Inertia::render('Dashboard');
 })->middleware(['auth', 'verified'])->name('dashboard');
+
+// Pública: la consulta la página de validación del QR de la hoja de
+// resultados (deploy/validar.php, en el dominio principal). Todas las
+// consultas llegan desde ese servidor, así que el límite es para todos los
+// visitantes juntos; contra adivinar folios protege que sean aleatorios.
+Route::get('validacion/{folio}', ValidacionResultadoController::class)
+    ->where('folio', '[A-Za-z0-9-]{1,20}')
+    ->middleware('throttle:120,1')
+    ->name('validacion.show');
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -84,6 +97,7 @@ Route::middleware('auth')->group(function () {
     Route::resource('pruebas', PruebasController::class)->except(['show']);
     Route::resource('funcion-zootecnicas', FuncionZootecnicasController::class)->except(['show']);
     Route::resource('metodos', MetodosController::class)->except(['show']);
+    Route::resource('plantillas-resultado', PlantillasResultadoController::class)->except(['show']);
     Route::resource('tipos-muestra', TiposMuestraController::class)
         ->except(['show'])
         ->parameters(['tipos-muestra' => 'tipo_muestra']);
@@ -124,6 +138,18 @@ Route::middleware('auth')->group(function () {
             Route::get('historias-clinicas/conceptos', 'conceptosDeHistorias')->name('conceptos-de-historias');
         });
 
+    // 'notas-abono' no es un módulo de config/modulos.php: el permiso
+    // granular se revisa en el controlador.
+    Route::controller(NotasAbonoController::class)
+        ->prefix('notas-abono')
+        ->name('notas-abono.')
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('nueva', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::patch('{notaAbono}/cancelar', 'cancelar')->whereNumber('notaAbono')->name('cancelar');
+        });
+
     // 'diagnosticos' no es un módulo de config/modulos.php: el permiso
     // granular se revisa en el controlador.
     Route::controller(DiagnosticosController::class)
@@ -134,6 +160,7 @@ Route::middleware('auth')->group(function () {
             Route::get('analisis/{muestra}', 'edit')->whereNumber('muestra')->name('edit');
             Route::put('analisis/{muestra}', 'guardar')->whereNumber('muestra')->name('guardar');
             Route::patch('analisis/{muestra}/cancelar', 'cancelar')->whereNumber('muestra')->name('cancelar');
+            Route::get('analisis/{muestra}/archivos/{archivo}', 'archivo')->whereNumber('muestra')->name('archivo');
         });
 
     // El catálogo de preguntas se expone bajo 'cuestionario' pero el modelo es Pregunta.
@@ -173,6 +200,15 @@ Route::middleware('auth')->group(function () {
 
             Route::get('ticket/{historia_clinica}', 'ticket')->name('ticket');
             Route::patch('{historia_clinica}/cancelar', 'cancel')->name('cancelar');
+        });
+
+    // El permiso granular del reporte se revisa en el controlador.
+    Route::controller(ReporteMovimientosNotasPagoController::class)
+        ->prefix('reportes/movimientos-notas-pago')
+        ->name('reportes.movimientos-notas-pago')
+        ->group(function () {
+            Route::get('/', 'filtros');
+            Route::get('reporte', 'reporte')->name('.reporte');
         });
 
     // Hoja de resultados de los análisis emitidos; requiere el permiso de ver

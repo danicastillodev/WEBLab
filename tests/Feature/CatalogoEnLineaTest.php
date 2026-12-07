@@ -239,6 +239,23 @@ class CatalogoEnLineaTest extends TestCase
         $this->assertDatabaseHas('direcciones', ['calle' => 'Camino viejo', 'codigo_postal' => null]);
     }
 
+    public function test_la_direccion_no_requiere_numero_exterior(): void
+    {
+        $historia = $this->historiaCompleta();
+
+        $this->actingAs($this->admin())
+            ->postJson(route('historias-clinicas.store-direccion'), [
+                'propietario_id' => $historia->propietario_id,
+                'calle' => 'Carretera a Chapala', 'numero_exterior' => '',
+                'estado_id' => Estado::where('clave', 'JAL')->value('id'),
+                'municipio_id' => Municipio::value('id'),
+            ])
+            ->assertOk()
+            ->assertJsonPath('numero_exterior', null);
+
+        $this->assertDatabaseHas('direcciones', ['calle' => 'Carretera a Chapala', 'numero_exterior' => null]);
+    }
+
     public function test_la_direccion_no_requiere_caseta_lote_ni_parvada(): void
     {
         $historia = $this->historiaCompleta();
@@ -250,6 +267,16 @@ class CatalogoEnLineaTest extends TestCase
                 'municipio_id' => Municipio::value('id'), 'codigo_postal' => '44100',
             ])
             ->assertOk();
+    }
+
+    public function test_crea_un_propietario_sin_apellidos_desde_la_historia(): void
+    {
+        $this->actingAs($this->admin())
+            ->postJson(route('historias-clinicas.store-propietario'), ['nombre' => 'Granja Los Pinos', 'apellidos' => ''])
+            ->assertOk()
+            ->assertJsonPath('apellidos', null);
+
+        $this->assertDatabaseHas('propietarios', ['nombre' => 'Granja Los Pinos', 'apellidos' => null]);
     }
 
     public function test_crea_un_propietario_sin_curp_ni_rfc(): void

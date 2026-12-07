@@ -85,6 +85,25 @@ class PropietariosTest extends TestCase
         $this->assertSame(0, $propietario->direcciones()->count());
     }
 
+    public function test_los_apellidos_son_opcionales(): void
+    {
+        $this->actingAs($this->admin())
+            ->post(route('propietarios.store'), array_merge($this->datos([], []), ['nombre' => 'Rancho El Alamo', 'apellidos' => '']))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('propietarios.index'));
+
+        $this->assertDatabaseHas('propietarios', ['nombre' => 'Rancho El Alamo', 'apellidos' => null]);
+    }
+
+    public function test_el_numero_exterior_de_la_direccion_es_opcional(): void
+    {
+        $this->actingAs($this->admin())
+            ->post(route('propietarios.store'), $this->datos([$this->direccion(['numero_exterior' => ''])], []))
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('direcciones', ['calle' => 'Av. Central', 'numero_exterior' => null]);
+    }
+
     public function test_la_colonia_de_la_direccion_es_opcional(): void
     {
         $this->actingAs($this->admin())

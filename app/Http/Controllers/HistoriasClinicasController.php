@@ -57,7 +57,7 @@ class HistoriasClinicasController extends Controller
                 ->where('impreso', $defecto['impreso']))
             ->when(filled($fechaDesde), fn ($q) => $q->whereDate('fecha_recepcion', '>=', $fechaDesde))
             ->when(filled($fechaHasta), fn ($q) => $q->whereDate('fecha_recepcion', '<=', $fechaHasta))
-            ->when(filled($propietario), fn ($q) => $q->whereHas('propietario', fn ($sq) => $sq->whereRaw("CONCAT(nombre, ' ', apellidos) LIKE ?", ["%{$propietario}%"])
+            ->when(filled($propietario), fn ($q) => $q->whereHas('propietario', fn ($sq) => $sq->whereRaw("CONCAT(nombre, ' ', COALESCE(apellidos, '')) LIKE ?", ["%{$propietario}%"])
             ))
             ->when(filled($numeroCaso), fn ($q) => $q->where('numero_caso', (int) $numeroCaso))
             ->when(filled($especieId), fn ($q) => $q->where('especie_id', (int) $especieId))
@@ -125,7 +125,7 @@ class HistoriasClinicasController extends Controller
     {
         $validated = $request->validate([
             'nombre' => ['required', 'string', 'max:150'],
-            'apellidos' => ['required', 'string', 'max:150'],
+            'apellidos' => ['nullable', 'string', 'max:150'],
             'curp' => ['nullable', 'string', 'size:18', 'unique:propietarios,curp'],
             'rfc' => ['nullable', 'string', 'min:12', 'max:13', 'unique:propietarios,rfc'],
             'telefono' => ['nullable', 'digits:10'],
@@ -140,7 +140,7 @@ class HistoriasClinicasController extends Controller
 
         $propietario = Propietario::create([
             'nombre' => $validated['nombre'],
-            'apellidos' => $validated['apellidos'],
+            'apellidos' => $validated['apellidos'] ?? null,
             'curp' => isset($validated['curp']) ? strtoupper($validated['curp']) : null,
             'rfc' => isset($validated['rfc']) ? strtoupper($validated['rfc']) : null,
             'telefono' => $validated['telefono'] ?? null,
@@ -154,7 +154,7 @@ class HistoriasClinicasController extends Controller
         $validated = $request->validate([
             'propietario_id' => ['required', 'integer', 'exists:propietarios,id'],
             'calle' => ['required', 'string', 'max:200'],
-            'numero_exterior' => ['required', 'string', 'max:20'],
+            'numero_exterior' => ['nullable', 'string', 'max:20'],
             'numero_interior' => ['nullable', 'string', 'max:20'],
             'colonia' => ['nullable', 'string', 'max:150'],
             'estado_id' => ['required', 'integer', 'exists:estados,id'],
@@ -244,7 +244,7 @@ class HistoriasClinicasController extends Controller
     {
         $validated = $request->validate([
             'nombre' => ['required', 'string', 'max:150'],
-            'apellidos' => ['required', 'string', 'max:150'],
+            'apellidos' => ['nullable', 'string', 'max:150'],
             'curp' => ['nullable', 'string', 'size:18', Rule::unique('propietarios', 'curp')->ignore($propietario->id)],
             'rfc' => ['nullable', 'string', 'min:12', 'max:13', Rule::unique('propietarios', 'rfc')->ignore($propietario->id)],
             'telefono' => ['nullable', 'digits:10'],
@@ -259,7 +259,7 @@ class HistoriasClinicasController extends Controller
 
         $propietario->update([
             'nombre' => $validated['nombre'],
-            'apellidos' => $validated['apellidos'],
+            'apellidos' => $validated['apellidos'] ?? null,
             'curp' => isset($validated['curp']) ? strtoupper($validated['curp']) : null,
             'rfc' => isset($validated['rfc']) ? strtoupper($validated['rfc']) : null,
             'telefono' => $validated['telefono'] ?? null,
@@ -289,7 +289,7 @@ class HistoriasClinicasController extends Controller
     {
         $validated = $request->validate([
             'calle' => ['required', 'string', 'max:200'],
-            'numero_exterior' => ['required', 'string', 'max:20'],
+            'numero_exterior' => ['nullable', 'string', 'max:20'],
             'numero_interior' => ['nullable', 'string', 'max:20'],
             'colonia' => ['nullable', 'string', 'max:150'],
             'estado_id' => ['required', 'integer', 'exists:estados,id'],
@@ -473,28 +473,39 @@ class HistoriasClinicasController extends Controller
             ->with('historia_id', $historia->id);
     }
 
-    public function show(HistoriaClinica $historiaClinica): Response
+    public function show(Request $request, HistoriaClinica $historiaClinica): Response
     {
+        $historiaClinica->load([
+            'propietario',
+            'direccion.municipio',
+            'direccion.estado',
+            'explotacion.municipio',
+            'especie',
+            'raza',
+            'funcionZootecnica',
+            'creadoPor',
+            'muestras.servicio',
+            'muestras.tipoMuestra',
+            // Las fechas de realización y emisión y el resultado salen del
+            // diagnóstico de cada análisis; un análisis sin diagnóstico no
+            // los tiene. El resultado ya se guarda limpio de HTML peligroso.
+            'muestras.diagnostico:id,muestra_id,estado,fecha_realizacion,fecha_emision,resultado,extras,created_by',
+            'muestras.diagnostico.muestras',
+            'muestras.diagnostico.creadoPor:id,name',
+            'respuestas.pregunta',
+        ]);
+
+        // El botón para abrir la captura sólo aparece en los análisis que el
+        // usuario podría abrir desde el listado de diagnósticos.
+        $user = $request->user();
+        $areaIds = DiagnosticosController::areaIdsDe($user);
+        $historiaClinica->muestras->each(fn ($muestra) => $muestra->setAttribute(
+            'puede_abrir_diagnostico',
+            DiagnosticosController::puedeAbrir($user, $muestra, $areaIds),
+        ));
+
         return Inertia::render('HistoriasClinicas/Show', [
-            'historia' => $historiaClinica->load([
-                'propietario',
-                'direccion.municipio',
-                'direccion.estado',
-                'explotacion.municipio',
-                'especie',
-                'raza',
-                'funcionZootecnica',
-                'creadoPor',
-                'muestras.servicio',
-                'muestras.tipoMuestra',
-                // Las fechas de realización y emisión y el resultado salen del
-                // diagnóstico de cada análisis; un análisis sin diagnóstico no
-                // los tiene. El resultado ya se guarda limpio de HTML peligroso.
-                'muestras.diagnostico:id,muestra_id,estado,fecha_realizacion,fecha_emision,resultado,created_by',
-                'muestras.diagnostico.muestras',
-                'muestras.diagnostico.creadoPor:id,name',
-                'respuestas.pregunta',
-            ]),
+            'historia' => $historiaClinica,
         ]);
     }
 

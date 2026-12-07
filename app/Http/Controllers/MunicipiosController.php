@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\BuscaEnCatalogo;
 use App\Models\Estado;
 use App\Models\Municipio;
 use Illuminate\Http\RedirectResponse;
@@ -12,12 +13,20 @@ use Inertia\Response;
 
 class MunicipiosController extends Controller
 {
-    public function index(): Response
+    use BuscaEnCatalogo;
+
+    public function index(Request $request): Response
     {
+        $filtros = $request->only(['buscar']);
+
+        $municipios = $this->aplicarBusqueda(Municipio::with('estado'), $filtros['buscar'] ?? null, ['nombre', 'estado.nombre'])
+            ->orderBy('nombre')
+            ->paginate(20)
+            ->withQueryString();
+
         return Inertia::render('Catalogos/Municipios/Index', [
-            'municipios' => Municipio::with('estado')
-                ->orderBy('nombre')
-                ->paginate(20),
+            'municipios' => $municipios,
+            'filtros' => $filtros,
         ]);
     }
 

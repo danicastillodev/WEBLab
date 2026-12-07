@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\BuscaEnCatalogo;
 use App\Models\Especie;
 use App\Models\Raza;
 use Illuminate\Http\RedirectResponse;
@@ -12,10 +13,20 @@ use Inertia\Response;
 
 class RazasController extends Controller
 {
-    public function index(): Response
+    use BuscaEnCatalogo;
+
+    public function index(Request $request): Response
     {
+        $filtros = $request->only(['buscar']);
+
+        $razas = $this->aplicarBusqueda(Raza::with('especie'), $filtros['buscar'] ?? null, ['nombre', 'especie.nombre'])
+            ->orderBy('nombre')
+            ->paginate(15)
+            ->withQueryString();
+
         return Inertia::render('Catalogos/Razas/Index', [
-            'razas' => Raza::with('especie')->orderBy('nombre')->paginate(15),
+            'razas' => $razas,
+            'filtros' => $filtros,
         ]);
     }
 

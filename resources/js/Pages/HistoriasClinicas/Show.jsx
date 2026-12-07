@@ -20,7 +20,7 @@ function formatFecha(valor) {
 
 function formatDireccion(dir) {
     if (!dir) return '—';
-    return `${dir.calle} ${dir.numero_exterior}${dir.numero_interior ? ` Int. ${dir.numero_interior}` : ''}${dir.colonia ? `, ${dir.colonia}` : ''}, ${[dir.municipio?.nombre, dir.estado?.nombre].filter(Boolean).join(', ')}${dir.codigo_postal ? `, C.P. ${dir.codigo_postal}` : ''}`;
+    return `${[dir.calle, dir.numero_exterior].filter(Boolean).join(' ')}${dir.numero_interior ? ` Int. ${dir.numero_interior}` : ''}${dir.colonia ? `, ${dir.colonia}` : ''}, ${[dir.municipio?.nombre, dir.estado?.nombre].filter(Boolean).join(', ')}${dir.codigo_postal ? `, C.P. ${dir.codigo_postal}` : ''}`;
 }
 
 function formatEdad(historia) {
@@ -42,7 +42,7 @@ function Diagnostico({ diagnostico }) {
                     <table className="min-w-full divide-y divide-gray-200 text-sm">
                         <thead className="bg-gray-50">
                             <tr>
-                                {['Cantidad', 'Ident.', 'Resultado', 'Aretes'].map((t) => (
+                                {['Cantidad', 'Tipo', 'Resultado'].map((t) => (
                                     <th key={t} className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500">{t}</th>
                                 ))}
                             </tr>
@@ -53,7 +53,6 @@ function Diagnostico({ diagnostico }) {
                                     <td className="px-3 py-2 text-gray-900">{f.cantidad}</td>
                                     <td className="px-3 py-2 text-gray-900">{f.identificacion}</td>
                                     <td className="px-3 py-2 text-gray-900">{ETIQUETAS_RESULTADO[f.resultado] ?? f.resultado}</td>
-                                    <td className="break-all px-3 py-2 text-gray-700">{f.aretes || '—'}</td>
                                 </tr>
                             ))}
                         </tbody>
@@ -68,6 +67,14 @@ function Diagnostico({ diagnostico }) {
                         // Se limpia en el servidor al guardar (DiagnosticosController).
                         dangerouslySetInnerHTML={{ __html: diagnostico.resultado }}
                     />
+                </div>
+            )}
+            {diagnostico.extras?.observaciones?.texto && (
+                <div>
+                    <p className="text-xs font-medium uppercase tracking-wider text-gray-500">Observaciones</p>
+                    <p className="mt-1 whitespace-pre-line rounded-md border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900">
+                        {diagnostico.extras.observaciones.texto}
+                    </p>
                 </div>
             )}
             {diagnostico.creado_por && (
@@ -199,8 +206,16 @@ export default function Show({ historia }) {
                             <div className="mt-3 space-y-3">
                                 {muestras.map((muestra, i) => (
                                     <div key={muestra.id ?? i} className="rounded-lg border border-gray-200 bg-gray-50 p-4">
-                                        <div className="mb-3 flex justify-end">
+                                        <div className="mb-3 flex items-center justify-end gap-3">
                                             <EstadoAnalisis estado={muestra.diagnostico?.estado} />
+                                            {muestra.puede_abrir_diagnostico && historia.estado !== 'cancelada' && (
+                                                <Link
+                                                    href={route('diagnosticos.edit', muestra.id)}
+                                                    className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+                                                >
+                                                    {muestra.diagnostico ? 'Abrir diagnóstico' : 'Capturar diagnóstico'}
+                                                </Link>
+                                            )}
                                         </div>
                                         <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-3">
                                             <Campo etiqueta="Análisis">{muestra.servicio?.descripcion}</Campo>

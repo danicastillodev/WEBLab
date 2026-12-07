@@ -1,0 +1,1 @@
+const o=e=>Number(e)===0?"<1:2":`1:${e}`;function u(e){const a=e.map(t=>parseInt(t.titulo,10)).filter(t=>!Number.isNaN(t));if(!a.length)return null;const r=a.reduce((t,n)=>t+Math.log2(Math.max(n,1)),0);return Math.round(2**(r/a.length))}export{o as f,u as m};

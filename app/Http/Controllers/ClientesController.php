@@ -70,6 +70,10 @@ class ClientesController extends Controller
             return back()->with('error', "No se puede eliminar a {$cliente->nombre}: ya tiene notas de pago.");
         }
 
+        if ($cliente->notasAbono()->exists()) {
+            return back()->with('error', "No se puede eliminar a {$cliente->nombre}: ya tiene notas de abono.");
+        }
+
         $cliente->delete();
 
         return redirect()->route('clientes.index')->with('success', 'Cliente eliminado.');

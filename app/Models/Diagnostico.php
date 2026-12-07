@@ -33,14 +33,50 @@ class Diagnostico extends Model
     /** Largo máximo del resultado, contado sobre el texto sin formato. */
     public const MAXIMO_RESULTADO = 16000;
 
+    /** Días que el resultado validado con el QR sigue vigente tras su emisión. */
+    public const DIAS_VIGENCIA = 30;
+
     protected $fillable = [
         'muestra_id',
         'fecha_realizacion',
         'resultado',
+        'extras',
         'estado',
         'fecha_emision',
         'created_by',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            // Datos de los bloques de captura, por clave (App\Diagnosticos\Bloque).
+            'extras' => 'array',
+        ];
+    }
+
+    /**
+     * Folio con el que el QR de la hoja valida este resultado. Es aleatorio
+     * para que no se puedan recorrer los de otros clientes; sin letras ni
+     * números que se confundan (0/O, 1/I/L).
+     */
+    public function asegurarFolioValidacion(): string
+    {
+        if ($this->folio_validacion) {
+            return $this->folio_validacion;
+        }
+
+        $alfabeto = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+        do {
+            $folio = implode('-', array_map(
+                fn () => implode('', array_map(fn () => $alfabeto[random_int(0, strlen($alfabeto) - 1)], range(1, 4))),
+                range(1, 3),
+            ));
+        } while (static::where('folio_validacion', $folio)->exists());
+
+        $this->forceFill(['folio_validacion' => $folio])->save();
+
+        return $folio;
+    }
 
     public function muestra(): BelongsTo
     {

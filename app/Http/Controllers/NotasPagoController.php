@@ -545,6 +545,10 @@ class NotasPagoController extends Controller
             return response()->json(['message' => 'No se puede eliminar: el cliente ya tiene notas de pago.'], 422);
         }
 
+        if ($cliente->notasAbono()->exists()) {
+            return response()->json(['message' => 'No se puede eliminar: el cliente ya tiene notas de abono.'], 422);
+        }
+
         $cliente->delete();
 
         return response()->json(null, 204);
@@ -579,7 +583,7 @@ class NotasPagoController extends Controller
                         $sq->orWhere('numero_caso', (int) $buscar);
                     }
                     $sq->orWhereHas('propietario', fn ($pq) => $pq->whereRaw(
-                        "CONCAT(nombre, ' ', apellidos) LIKE ?",
+                        "CONCAT(nombre, ' ', COALESCE(apellidos, '')) LIKE ?",
                         ["%{$buscar}%"]
                     ));
                 });

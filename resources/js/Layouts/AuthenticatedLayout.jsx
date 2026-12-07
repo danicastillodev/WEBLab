@@ -131,12 +131,12 @@ export default function AuthenticatedLayout({ header, children }) {
             acento: 'amber',
             icono: BanknotesIcon,
             etiqueta: 'Notas de pago',
-            activo: actual('productos.*', 'notas-pago.*', 'clientes.*'),
+            activo: actual('productos.*', 'notas-pago.*', 'notas-abono.*', 'clientes.*'),
             enlaces: [
                 enlace('Nueva nota de pago', 'notas-pago.create', actual('notas-pago.create'), puedeGranular('facturacion.agregar_facturas'), DocumentPlusIcon),
                 enlace('Listado notas de pago', 'notas-pago.index', actual('notas-pago.index'), puedeAlguno('facturacion.agregar_facturas', 'facturacion.modificar_facturas', 'facturacion.cancelar_factura'), ReceiptPercentIcon),
-                pendiente('Nueva nota de abono', puedeGranular('facturacion.agregar_notas_abono'), ReceiptRefundIcon),
-                pendiente('Listado Notas de abono', puedeAlguno('facturacion.agregar_notas_abono', 'facturacion.modificar_notas_abono', 'facturacion.cancelar_nota_abono'), ArrowUturnLeftIcon),
+                enlace('Nueva nota de abono', 'notas-abono.create', actual('notas-abono.create'), puedeGranular('facturacion.agregar_notas_abono'), ReceiptRefundIcon),
+                enlace('Listado Notas de abono', 'notas-abono.index', actual('notas-abono.index'), puedeAlguno('facturacion.agregar_notas_abono', 'facturacion.modificar_notas_abono', 'facturacion.cancelar_nota_abono'), ArrowUturnLeftIcon),
                 enlace('Listado de productos', 'productos.index', actual('productos.index', 'productos.edit'), puedeVer('productos'), CubeIcon),
                 enlace('Agregar producto', 'productos.create', actual('productos.create'), puedeCrear('productos'), PlusCircleIcon),
                 enlace('Listado clientes', 'clientes.index', actual('clientes.*'), puedeVer('clientes'), UserGroupIcon),
@@ -148,8 +148,7 @@ export default function AuthenticatedLayout({ header, children }) {
             acento: 'fuchsia',
             icono: ChartBarIcon,
             etiqueta: 'Reportes',
-            activo: false,
-            pendiente: true,
+            activo: actual('reportes.*'),
             enlaces: [
                 pendiente('Diagnósticos', puedeGranular('reportes.diagnosticos'), DocumentChartBarIcon),
                 pendiente('Análisis por especie', puedeGranular('reportes.analisis_x_especie'), PresentationChartBarIcon),
@@ -159,7 +158,7 @@ export default function AuthenticatedLayout({ header, children }) {
                 pendiente('Notificación de res. de B-Agonistas', puedeGranular('reportes.notificacion_b_agonistas'), BellAlertIcon),
                 pendiente('Reporte global', puedeGranular('reportes.global'), GlobeAltIcon),
                 pendiente('Estado de cuenta por cliente', puedeGranular('reportes.estado_cuenta_cliente'), CurrencyDollarIcon),
-                pendiente('Estados Movimientos de notas de pago', puedeGranular('reportes.estados_movimientos_facturacion'), ArrowsRightLeftIcon),
+                enlace('Movimientos de notas de pago', 'reportes.movimientos-notas-pago', actual('reportes.movimientos-notas-pago*'), puedeGranular('reportes.estados_movimientos_facturacion'), ArrowsRightLeftIcon),
                 pendiente('Volumen de Trabajo', puedeGranular('reportes.volumen_trabajo'), ChartBarSquareIcon),
                 pendiente('Muestras / Casos sin nota de pago', puedeGranular('reportes.muestras_casos_no_facturados'), DocumentMinusIcon),
             ],
@@ -171,7 +170,7 @@ export default function AuthenticatedLayout({ header, children }) {
             etiqueta: 'Catálogos',
             activo: actual(
                 'propietarios.*', 'municipios.index', 'estados.index', 'especies.*', 'razas.index',
-                'pruebas.index', 'funcion-zootecnicas.*', 'metodos.*', 'tipos-muestra.*',
+                'pruebas.index', 'funcion-zootecnicas.*', 'metodos.*', 'tipos-muestra.*', 'plantillas-resultado.*',
             ),
             enlaces: [
                 ['propietarios',       'Propietarios',           'propietarios.*', UserIcon],
@@ -183,6 +182,7 @@ export default function AuthenticatedLayout({ header, children }) {
                 ['funcion-zootecnicas','Funciones Zootécnicas',  'funcion-zootecnicas.*', BriefcaseIcon],
                 ['metodos',            'Métodos',                'metodos.*', ClipboardDocumentCheckIcon],
                 ['tipos-muestra',      'Tipos de Muestra',       'tipos-muestra.*', EyeDropperIcon],
+                ['plantillas-resultado', 'Plantillas de Resultado', 'plantillas-resultado.*', DocumentTextIcon],
             ].map(([modulo, etiqueta, patron, icono]) => enlace(etiqueta, `${modulo}.index`, actual(patron), puedeVer(modulo), icono)),
         },
         {

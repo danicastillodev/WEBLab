@@ -1,7 +1,8 @@
+import BuscadorCatalogo from '@/Components/BuscadorCatalogo';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 
-export default function Index({ estados }) {
+export default function Index({ estados, filtros = {} }) {
     const { flash } = usePage().props;
 
     function handleDelete(estado) {
@@ -34,6 +35,12 @@ export default function Index({ estados }) {
                         </div>
                     )}
 
+                    <BuscadorCatalogo
+                        ruta="estados.index"
+                        valorInicial={filtros.buscar}
+                        placeholder="Nombre o clave del estado"
+                    />
+
                     <div className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
                         <table className="min-w-full divide-y divide-gray-200">
                             <thead className="bg-gray-50">
@@ -47,7 +54,7 @@ export default function Index({ estados }) {
                                 {estados.data.length === 0 && (
                                     <tr>
                                         <td colSpan={3} className="px-6 py-4 text-center text-sm text-gray-500">
-                                            Aún no hay estados.
+                                            {filtros.buscar ? 'Ningún estado coincide con la búsqueda.' : 'Aún no hay estados.'}
                                         </td>
                                     </tr>
                                 )}

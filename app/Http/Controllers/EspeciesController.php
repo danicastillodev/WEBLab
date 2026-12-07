@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\BuscaEnCatalogo;
 use App\Models\Especie;
 use App\Models\FuncionZootecnica;
 use Illuminate\Http\RedirectResponse;
@@ -12,10 +13,20 @@ use Inertia\Response;
 
 class EspeciesController extends Controller
 {
-    public function index(): Response
+    use BuscaEnCatalogo;
+
+    public function index(Request $request): Response
     {
+        $filtros = $request->only(['buscar']);
+
+        $especies = $this->aplicarBusqueda(Especie::withCount('funcionesZootecnicas'), $filtros['buscar'] ?? null, ['nombre'])
+            ->orderBy('nombre')
+            ->paginate(15)
+            ->withQueryString();
+
         return Inertia::render('Catalogos/Especies/Index', [
-            'especies' => Especie::withCount('funcionesZootecnicas')->orderBy('nombre')->paginate(15),
+            'especies' => $especies,
+            'filtros' => $filtros,
         ]);
     }
 
