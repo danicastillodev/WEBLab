@@ -15,7 +15,7 @@ import { formatFechaHora } from '@/utils/fechas';
 
 const selectClass = 'mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500';
 const EDAD_UNIDADES = ['Dias', 'Meses', 'Años', 'NR', 'NA'];
-const MUESTRA_VACIA = { servicio_id: '', cantidad: 1, tipo_muestra_id: '', notas: '' };
+const MUESTRA_VACIA = { servicio_id: '', cantidad: 1, tipos_muestra: [], notas: '' };
 
 // Las fechas llegan como AAAA-MM-DD y el selector trabaja con AAAA/MM/DD.
 const aFechaFormulario = (fecha) => (fecha ? String(fecha).slice(0, 10).replace(/-/g, '/') : '');
@@ -42,7 +42,7 @@ function datosDeHistoria(historia) {
             ? historia.muestras.map((m) => ({
                 servicio_id:     texto(m.servicio_id),
                 cantidad:        m.cantidad ?? 1,
-                tipo_muestra_id: texto(m.tipo_muestra_id),
+                tipos_muestra:   (m.tipos_muestra ?? []).map((t) => t.id),
                 notas:           texto(m.notas),
             }))
             : [{ ...MUESTRA_VACIA }],
@@ -81,6 +81,50 @@ function Modal({ title, onClose, children }) {
                 </div>
                 {children}
             </div>
+        </div>
+    );
+}
+
+/**
+ * Tipos de muestra de un análisis: los elegidos se muestran como etiquetas que
+ * se pueden quitar, y el selector agrega otro de los del análisis.
+ */
+function TiposMuestraAnalisis({ value, onChange, opciones, disabled }) {
+    const elegidos = value
+        .map((id) => opciones.find((t) => t.id === id))
+        .filter(Boolean);
+    const disponibles = opciones.filter((t) => !value.includes(t.id));
+
+    return (
+        <div>
+            {elegidos.length > 0 && (
+                <div className="mt-1 flex flex-wrap gap-2">
+                    {elegidos.map((t) => (
+                        <span key={t.id} className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-3 py-1 text-sm text-indigo-700 ring-1 ring-indigo-200">
+                            {t.nombre}
+                            <button
+                                type="button"
+                                onClick={() => onChange(value.filter((id) => id !== t.id))}
+                                className="text-indigo-400 hover:text-indigo-700"
+                                title={`Quitar ${t.nombre}`}
+                            >
+                                ✕
+                            </button>
+                        </span>
+                    ))}
+                </div>
+            )}
+            <select
+                value=""
+                onChange={(e) => e.target.value && onChange([...value, Number(e.target.value)])}
+                disabled={disabled || disponibles.length === 0}
+                className={selectClass}
+            >
+                <option value="">{elegidos.length ? '+ Agregar otro tipo' : '— Selecciona —'}</option>
+                {disponibles.map((t) => (
+                    <option key={t.id} value={t.id}>{t.nombre}</option>
+                ))}
+            </select>
         </div>
     );
 }
@@ -178,7 +222,8 @@ export default function Create({ propietarios: initPropietarios, direcciones: in
 
     function updateMuestra(index, field, value) {
         const patch = { [field]: value };
-        if (field === 'servicio_id') patch.tipo_muestra_id = '';
+        // Los tipos de muestra dependen del análisis: al cambiarlo se vacían.
+        if (field === 'servicio_id') patch.tipos_muestra = [];
         const updated = data.muestras.map((m, i) => i === index ? { ...m, ...patch } : m);
         setData('muestras', updated);
     }
@@ -1102,23 +1147,19 @@ export default function Create({ propietarios: initPropietarios, direcciones: in
 
                                             {/* Tipo de muestra */}
                                             <div>
-                                                <InputLabel value="Tipo de muestra" />
-                                                <select
-                                                    value={muestra.tipo_muestra_id}
-                                                    onChange={(e) => updateMuestra(index, 'tipo_muestra_id', e.target.value)}
+                                                <InputLabel value="Tipos de muestra" />
+                                                <TiposMuestraAnalisis
+                                                    value={muestra.tipos_muestra ?? []}
+                                                    onChange={(ids) => updateMuestra(index, 'tipos_muestra', ids)}
+                                                    opciones={servicios.find((s) => String(s.id) === String(muestra.servicio_id))?.tipos_muestra ?? []}
                                                     disabled={!muestra.servicio_id}
-                                                    className={selectClass}
-                                                >
-                                                    <option value="">— Selecciona —</option>
-                                                    {(servicios.find((s) => String(s.id) === String(muestra.servicio_id))?.tipos_muestra ?? [])
-                                                        .map((t) => (
-                                                            <option key={t.id} value={t.id}>{t.nombre}</option>
-                                                        ))
-                                                    }
-                                                </select>
-                                                {errors[`muestras.${index}.tipo_muestra_id`] && (
-                                                    <p className="mt-1 text-sm text-red-600">{errors[`muestras.${index}.tipo_muestra_id`]}</p>
-                                                )}
+                                                />
+                                                {Object.entries(errors)
+                                                    .filter(([clave]) => clave.startsWith(`muestras.${index}.tipos_muestra`))
+                                                    .slice(0, 1)
+                                                    .map(([clave, mensaje]) => (
+                                                        <p key={clave} className="mt-1 text-sm text-red-600">{mensaje}</p>
+                                                    ))}
                                             </div>
                                         </div>
 

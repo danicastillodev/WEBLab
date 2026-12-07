@@ -36,7 +36,7 @@ class InformacionAdicional extends Bloque
         return 'informacion_adicional';
     }
 
-    public function reglas(bool $emitir): array
+    public function reglas(bool $emitir, Muestra $muestra): array
     {
         return [
             'conservar' => ['nullable', 'array'],

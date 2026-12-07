@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Muestra extends Model
@@ -62,6 +63,17 @@ class Muestra extends Model
     public function tipoMuestra(): BelongsTo
     {
         return $this->belongsTo(TipoMuestra::class);
+    }
+
+    /**
+     * Todos los tipos de muestra del análisis, en el orden en que se
+     * capturaron. `tipo_muestra_id` guarda el primero.
+     */
+    public function tiposMuestra(): BelongsToMany
+    {
+        return $this->belongsToMany(TipoMuestra::class, 'muestra_tipo_muestra')
+            ->withPivot('orden')
+            ->orderBy('muestra_tipo_muestra.orden');
     }
 
     /** Sin diagnóstico, el análisis está pendiente. */

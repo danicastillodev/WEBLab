@@ -18,6 +18,7 @@ use App\Models\Servicio;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -460,7 +461,7 @@ class HistoriasClinicasController extends Controller
         $historia = DB::transaction(function () use ($validated) {
             // El ejercicio y el número de caso los asigna el modelo al crear.
             $historia = HistoriaClinica::create($validated);
-            $historia->muestras()->createMany($validated['muestras']);
+            $this->guardarMuestras($historia, $validated['muestras']);
 
             return $historia;
         });
@@ -485,7 +486,7 @@ class HistoriasClinicasController extends Controller
             'funcionZootecnica',
             'creadoPor',
             'muestras.servicio',
-            'muestras.tipoMuestra',
+            'muestras.tiposMuestra:id,nombre',
             // Las fechas de realización y emisión y el resultado salen del
             // diagnóstico de cada análisis; un análisis sin diagnóstico no
             // los tiene. El resultado ya se guarda limpio de HTML peligroso.
@@ -525,7 +526,7 @@ class HistoriasClinicasController extends Controller
                 'raza',
                 'creadoPor',
                 'muestras.servicio',
-                'muestras.tipoMuestra',
+                'muestras.tiposMuestra:id,nombre',
             ]),
             'datosGenerales' => DatosGeneral::first(),
         ]);
@@ -561,13 +562,35 @@ class HistoriasClinicasController extends Controller
         }
     }
 
+    /**
+     * Crea los análisis de la historia con sus tipos de muestra. El primero
+     * queda además en `tipo_muestra_id`, que es el que usa el diagnóstico.
+     *
+     * @param  array<int, array<string, mixed>>  $muestras
+     */
+    private function guardarMuestras(HistoriaClinica $historia, array $muestras): void
+    {
+        foreach ($muestras as $datos) {
+            $tipos = array_values($datos['tipos_muestra'] ?? []);
+
+            $muestra = $historia->muestras()->create([
+                ...Arr::except($datos, 'tipos_muestra'),
+                'tipo_muestra_id' => $tipos[0] ?? null,
+            ]);
+
+            $muestra->tiposMuestra()->sync(
+                collect($tipos)->mapWithKeys(fn ($id, $orden) => [$id => ['orden' => $orden]])->all()
+            );
+        }
+    }
+
     public function edit(HistoriaClinica $historiaClinica): Response|RedirectResponse
     {
         if ($historiaClinica->estado === HistoriaClinica::ESTADO_CANCELADA) {
             return redirect()->route('historias-clinicas.index')->with('error', 'Una historia clínica cancelada no se puede editar.');
         }
 
-        $historiaClinica->load(['muestras', 'respuestas']);
+        $historiaClinica->load(['muestras.tiposMuestra:id', 'respuestas']);
 
         return Inertia::render('HistoriasClinicas/Create', [
             ...$this->datosFormulario($historiaClinica->muestras->pluck('servicio_id')->filter()->unique()->values()->all()),
@@ -596,7 +619,7 @@ class HistoriasClinicasController extends Controller
 
             // Los análisis solicitados se reemplazan por los del formulario.
             $historiaClinica->muestras()->delete();
-            $historiaClinica->muestras()->createMany($validated['muestras']);
+            $this->guardarMuestras($historiaClinica, $validated['muestras']);
 
             // Solo se reemplazan las respuestas de las preguntas vigentes; las
             // de preguntas ya desactivadas no aparecen en el formulario.
@@ -637,7 +660,8 @@ class HistoriasClinicasController extends Controller
             'muestras' => ['required', 'array', 'min:1'],
             'muestras.*.servicio_id' => ['required', 'integer', 'exists:servicios,id'],
             'muestras.*.cantidad' => ['required', 'integer', 'min:1'],
-            'muestras.*.tipo_muestra_id' => ['nullable', 'integer', 'exists:tipo_muestras,id'],
+            'muestras.*.tipos_muestra' => ['nullable', 'array'],
+            'muestras.*.tipos_muestra.*' => ['integer', 'distinct', 'exists:tipo_muestras,id'],
             'muestras.*.notas' => ['nullable', 'string', 'max:1000'],
             'respuestas' => ['nullable', 'array'],
             'respuestas.*' => ['nullable', 'string', 'max:2000'],
@@ -652,7 +676,7 @@ class HistoriasClinicasController extends Controller
     }
 
     /**
-     * El tipo de muestra de cada análisis tiene que ser uno de los que se
+     * Los tipos de muestra de cada análisis tienen que ser de los que se
      * eligieron para ese servicio en el catálogo de análisis.
      *
      * @param  list<array<string, mixed>>  $muestras
@@ -667,9 +691,10 @@ class HistoriasClinicasController extends Controller
 
         $errores = [];
         foreach ($muestras as $i => $muestra) {
-            $tipo = $muestra['tipo_muestra_id'] ?? null;
-            if ($tipo !== null && ! in_array((int) $tipo, $permitidos->get($muestra['servicio_id'], []), false)) {
-                $errores["muestras.{$i}.tipo_muestra_id"] = 'El tipo de muestra no corresponde al análisis seleccionado.';
+            foreach ($muestra['tipos_muestra'] ?? [] as $j => $tipo) {
+                if (! in_array((int) $tipo, $permitidos->get($muestra['servicio_id'], []), false)) {
+                    $errores["muestras.{$i}.tipos_muestra.{$j}"] = 'El tipo de muestra no corresponde al análisis seleccionado.';
+                }
             }
         }
 

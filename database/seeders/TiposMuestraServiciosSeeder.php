@@ -90,7 +90,10 @@ class TiposMuestraServiciosSeeder extends Seeder
 
         $sobrantes = $todos->diff(array_values($ids));
         $enUso = DB::table('muestras')->whereIn('tipo_muestra_id', $sobrantes)
-            ->distinct()->pluck('tipo_muestra_id');
+            ->distinct()->pluck('tipo_muestra_id')
+            ->merge(DB::table('muestra_tipo_muestra')->whereIn('tipo_muestra_id', $sobrantes)
+                ->distinct()->pluck('tipo_muestra_id'))
+            ->unique()->values();
         $borrados = DB::table('tipo_muestras')->whereIn('id', $sobrantes->diff($enUso))->delete();
 
         return [

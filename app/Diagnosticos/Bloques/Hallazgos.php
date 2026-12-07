@@ -20,7 +20,7 @@ class Hallazgos extends Bloque
         return 'hallazgos';
     }
 
-    public function reglas(bool $emitir): array
+    public function reglas(bool $emitir, Muestra $muestra): array
     {
         return ['texto' => ['nullable', 'string', 'max:'.self::MAXIMO]];
     }

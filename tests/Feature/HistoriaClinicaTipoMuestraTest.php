@@ -7,6 +7,7 @@ use App\Models\Especie;
 use App\Models\Estado;
 use App\Models\Explotacion;
 use App\Models\FuncionZootecnica;
+use App\Models\Muestra;
 use App\Models\Municipio;
 use App\Models\Propietario;
 use App\Models\Raza;
@@ -90,7 +91,7 @@ class HistoriaClinicaTipoMuestraTest extends TestCase
 
         $this->actingAs($this->admin())
             ->post(route('historias-clinicas.store'), $this->datosHistoria([
-                'servicio_id' => $servicio->id, 'tipo_muestra_id' => $suero->id,
+                'servicio_id' => $servicio->id, 'tipos_muestra' => [$suero->id],
             ]))
             ->assertSessionHasNoErrors()
             ->assertRedirect();
@@ -147,9 +148,49 @@ class HistoriaClinicaTipoMuestraTest extends TestCase
 
         $this->actingAs($this->admin())
             ->post(route('historias-clinicas.store'), $this->datosHistoria([
-                'servicio_id' => $servicio->id, 'tipo_muestra_id' => $agua->id,
+                'servicio_id' => $servicio->id, 'tipos_muestra' => [$agua->id],
             ]))
-            ->assertSessionHasErrors('muestras.0.tipo_muestra_id');
+            ->assertSessionHasErrors('muestras.0.tipos_muestra.0');
+
+        $this->assertDatabaseCount('muestras', 0);
+    }
+
+    public function test_un_analisis_guarda_varios_tipos_de_muestra_en_orden(): void
+    {
+        $suero = TipoMuestra::create(['nombre' => 'SUERO']);
+        $heces = TipoMuestra::create(['nombre' => 'HECES']);
+        $servicio = Servicio::create(['clave' => 'COPRO', 'descripcion' => 'Coprológico', 'activo' => true]);
+        $servicio->tiposMuestra()->attach([$suero->id, $heces->id]);
+
+        $this->actingAs($this->admin())
+            ->post(route('historias-clinicas.store'), $this->datosHistoria([
+                'servicio_id' => $servicio->id, 'tipos_muestra' => [$heces->id, $suero->id],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $muestra = Muestra::firstOrFail();
+        // El primero también queda como el tipo de muestra del análisis.
+        $this->assertSame($heces->id, $muestra->tipo_muestra_id);
+        $this->assertSame(['HECES', 'SUERO'], $muestra->tiposMuestra->pluck('nombre')->all());
+
+        $this->actingAs($this->admin())
+            ->get(route('historias-clinicas.edit', $muestra->historia_clinica_id))
+            ->assertInertia(fn ($page) => $page
+                ->where('historia.muestras.0.tipos_muestra.0.id', $heces->id)
+                ->where('historia.muestras.0.tipos_muestra.1.id', $suero->id));
+    }
+
+    public function test_rechaza_un_tipo_de_muestra_repetido(): void
+    {
+        $suero = TipoMuestra::create(['nombre' => 'SUERO']);
+        $servicio = Servicio::create(['clave' => 'COPRO', 'descripcion' => 'Coprológico', 'activo' => true]);
+        $servicio->tiposMuestra()->attach($suero);
+
+        $this->actingAs($this->admin())
+            ->post(route('historias-clinicas.store'), $this->datosHistoria([
+                'servicio_id' => $servicio->id, 'tipos_muestra' => [$suero->id, $suero->id],
+            ]))
+            ->assertSessionHasErrors('muestras.0.tipos_muestra.0');
 
         $this->assertDatabaseCount('muestras', 0);
     }

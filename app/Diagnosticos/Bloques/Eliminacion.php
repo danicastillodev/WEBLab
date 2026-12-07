@@ -4,6 +4,7 @@ namespace App\Diagnosticos\Bloques;
 
 use App\Diagnosticos\Bloque;
 use App\Models\Diagnostico;
+use App\Models\Muestra;
 
 /**
  * Recepción no diagnostica: elimina cadáveres por hidrólisis alcalina y
@@ -17,7 +18,7 @@ class Eliminacion extends Bloque
         return 'eliminacion';
     }
 
-    public function reglas(bool $emitir): array
+    public function reglas(bool $emitir, Muestra $muestra): array
     {
         return [
             'peso_kg' => [$emitir ? 'required' : 'nullable', 'numeric', 'gt:0', 'max:100000'],

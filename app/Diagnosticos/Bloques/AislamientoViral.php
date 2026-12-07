@@ -4,6 +4,7 @@ namespace App\Diagnosticos\Bloques;
 
 use App\Diagnosticos\Bloque;
 use App\Models\Diagnostico;
+use App\Models\Muestra;
 use Illuminate\Validation\Rule;
 
 /**
@@ -20,7 +21,7 @@ class AislamientoViral extends Bloque
         return 'aislamiento_viral';
     }
 
-    public function reglas(bool $emitir): array
+    public function reglas(bool $emitir, Muestra $muestra): array
     {
         return [
             'pases' => ['nullable', 'integer', 'min:1', 'max:5'],

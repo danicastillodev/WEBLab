@@ -151,6 +151,7 @@ class DiagnosticosController extends Controller
                 ], $perfil->bloques()),
             ],
             'resultados' => Diagnostico::RESULTADOS,
+            'resultadoSugerido' => $this->resultadoSugerido($muestra),
             'maximoResultado' => Diagnostico::MAXIMO_RESULTADO,
             'permisos' => [
                 'guardar' => $this->puedeGuardar($user, $diagnostico),
@@ -251,6 +252,27 @@ class DiagnosticosController extends Controller
         return Storage::disk(InformacionAdicional::DISCO)->download($registro['ruta'], $registro['nombre']);
     }
 
+    /**
+     * Texto con el que arranca el resultado de un diagnóstico sin resultado
+     * guardado. Sólo los PCR de influenza aviar lo traen:
+     * "{CANTIDAD} {TIPO DE MUESTRA} PARA EL DIAGNÓSTICO DE {ANÁLISIS} MEDIANTE RT-PCR
+     * EN TIEMPO REAL". Del análisis se quita el "PCR" final para no repetirlo.
+     */
+    private function resultadoSugerido(Muestra $muestra): ?string
+    {
+        $analisis = mb_strtoupper(trim((string) $muestra->servicio?->descripcion));
+
+        if (! str_contains($analisis, 'INFLUENZA AVIAR') || ! str_contains($analisis, 'PCR')) {
+            return null;
+        }
+
+        $analisis = trim(preg_replace('/\s*(RT-)?PCR$/u', '', $analisis));
+        $tipo = mb_strtoupper(trim((string) $muestra->tipoMuestra?->nombre));
+        $texto = trim("{$muestra->cantidad} {$tipo} PARA EL DIAGNÓSTICO DE {$analisis} MEDIANTE RT-PCR EN TIEMPO REAL");
+
+        return '<p>'.e(preg_replace('/\s+/u', ' ', $texto)).'</p>';
+    }
+
     /** El perfil de captura del área del análisis; sin área, el general. */
     private function perfilDe(Muestra $muestra): PerfilDiagnostico
     {
@@ -287,7 +309,7 @@ class DiagnosticosController extends Controller
             'resultado' => ['nullable', 'string', 'max:100000'],
             // Cada bloque del perfil valida lo suyo bajo extras.{clave}.
             ...collect($bloques)
-                ->flatMap(fn (Bloque $bloque) => collect($bloque->reglas($emitir))
+                ->flatMap(fn (Bloque $bloque) => collect($bloque->reglas($emitir, $muestra))
                     ->mapWithKeys(fn ($reglas, $campo) => ["extras.{$bloque->clave()}.{$campo}" => $reglas]))
                 ->all(),
         ], [
@@ -296,6 +318,7 @@ class DiagnosticosController extends Controller
             'muestras.*.cantidad.min' => 'La cantidad debe ser al menos 1.',
             'muestras.*.identificacion.required' => 'Falta el tipo.',
             'muestras.*.resultado.required' => 'Elige el resultado.',
+            'extras.medico_muestra.nombre.required' => 'Captura el médico de muestra antes de emitir un PCR de influenza.',
             'muestras.*.aretes.max' => 'Los identificadores no pueden pasar de :max caracteres.',
         ]);
 

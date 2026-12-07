@@ -22,7 +22,7 @@ abstract class Bloque
      *
      * @return array<string, mixed>
      */
-    public function reglas(bool $emitir): array
+    public function reglas(bool $emitir, Muestra $muestra): array
     {
         return [];
     }

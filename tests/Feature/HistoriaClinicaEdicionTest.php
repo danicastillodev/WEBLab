@@ -111,7 +111,7 @@ class HistoriaClinicaEdicionTest extends TestCase
                 'fecha_muestra' => '2026-09-28',
                 'notas_adicionales' => 'Corregida',
                 'muestras' => [
-                    ['servicio_id' => $this->hemograma->id, 'cantidad' => 3, 'tipo_muestra_id' => $suero->id],
+                    ['servicio_id' => $this->hemograma->id, 'cantidad' => 3, 'tipos_muestra' => [$suero->id]],
                 ],
                 'respuestas' => [$pregunta->id => 'Respuesta corregida'],
             ]))
