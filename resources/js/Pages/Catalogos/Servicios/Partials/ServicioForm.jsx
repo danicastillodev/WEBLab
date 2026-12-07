@@ -56,16 +56,31 @@ function SelectConAlta({ id, value, onChange, opciones, placeholder, onAdd, onEd
     );
 }
 
-function ListaConAlta({ opciones, seleccion, onToggle, onAdd, etiqueta, vacio }) {
+function ListaConAlta({ opciones, seleccion, onToggle, onAdd, onEditItem, etiqueta, vacio }) {
     return (
         <div className="flex items-start gap-2">
             <div className="h-36 w-full overflow-y-auto rounded-md border border-gray-300 p-2">
                 {opciones.length === 0 && <p className="px-1 text-sm text-gray-400">{vacio}</p>}
                 {opciones.map((o) => (
-                    <label key={o.id} className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-sm text-gray-700 hover:bg-gray-50">
-                        <Checkbox checked={seleccion.includes(o.id)} onChange={() => onToggle(o.id)} />
-                        {o.nombre}
-                    </label>
+                    <div key={o.id} className="group flex items-center gap-1 rounded hover:bg-gray-50">
+                        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-1 py-0.5 text-sm text-gray-700" title={o.descripcion || undefined}>
+                            <Checkbox checked={seleccion.includes(o.id)} onChange={() => onToggle(o.id)} />
+                            {o.nombre}
+                        </label>
+                        {onEditItem && (
+                            <button
+                                type="button"
+                                onClick={() => onEditItem(o)}
+                                className="shrink-0 rounded p-1 text-gray-400 transition hover:bg-indigo-50 hover:text-indigo-700 group-hover:text-indigo-600"
+                                title={`Modificar ${etiqueta}`}
+                            >
+                                <span className="sr-only">{`Modificar ${etiqueta} ${o.nombre}`}</span>
+                                <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" aria-hidden="true">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                                </svg>
+                            </button>
+                        )}
+                    </div>
                 ))}
             </div>
             <FieldActions onAdd={onAdd} etiqueta={etiqueta} />
@@ -83,6 +98,7 @@ export default function ServicioForm({ data, setData, errors, processing, onSubm
     const [editandoId, setEditandoId] = useState(null); // null = alta; id = modificación
     const [erroresEliminar, setErroresEliminar] = useState({});
     const [altaNombre, setAltaNombre] = useState('');
+    const [altaDescripcion, setAltaDescripcion] = useState(''); // sólo normas: texto que se imprime en el reporte
     const [altaError, setAltaError] = useState(null);
     const [altaGuardando, setAltaGuardando] = useState(false);
 
@@ -91,6 +107,7 @@ export default function ServicioForm({ data, setData, errors, processing, onSubm
         setEditandoId(registro?.id ?? null);
         setAltaAbierta(true);
         setAltaNombre(registro?.nombre ?? '');
+        setAltaDescripcion(registro?.descripcion ?? '');
         setAltaError(null);
     }
 
@@ -149,9 +166,10 @@ export default function ServicioForm({ data, setData, errors, processing, onSubm
         setAltaError(null);
         try {
             const { lista, campo } = CATALOGOS[alta];
+            const payload = alta === 'norma' ? { nombre: altaNombre, descripcion: altaDescripcion } : { nombre: altaNombre };
 
             if (editandoId) {
-                const { data: actualizado } = await axios.patch(route('servicios.update-catalogo', [alta, editandoId]), { nombre: altaNombre });
+                const { data: actualizado } = await axios.patch(route('servicios.update-catalogo', [alta, editandoId]), payload);
                 setCatalogos((prev) => ({
                     ...prev,
                     [lista]: prev[lista].map((o) => (o.id === actualizado.id ? actualizado : o)).sort(porNombre),
@@ -160,7 +178,7 @@ export default function ServicioForm({ data, setData, errors, processing, onSubm
                 return;
             }
 
-            const { data: nuevo } = await axios.post(route('servicios.store-catalogo', alta), { nombre: altaNombre });
+            const { data: nuevo } = await axios.post(route('servicios.store-catalogo', alta), payload);
             setCatalogos((prev) => ({ ...prev, [lista]: [...prev[lista], nuevo].sort(porNombre) }));
 
             // El registro recién creado queda seleccionado.
@@ -170,7 +188,10 @@ export default function ServicioForm({ data, setData, errors, processing, onSubm
 
             setAltaAbierta(false);
         } catch (err) {
-            if (err.response?.status === 422) setAltaError(err.response.data.errors.nombre?.[0]);
+            if (err.response?.status === 422) {
+                const { nombre, descripcion } = err.response.data.errors;
+                setAltaError(nombre?.[0] ?? descripcion?.[0]);
+            }
             else setAltaError(err.response?.data?.message ?? 'No se pudo guardar el registro.');
         } finally {
             setAltaGuardando(false);
@@ -267,6 +288,7 @@ export default function ServicioForm({ data, setData, errors, processing, onSubm
                             seleccion={data.normas}
                             onToggle={(id) => toggle('normas', id)}
                             onAdd={() => abrirAlta('norma')}
+                            onEditItem={(norma) => abrirAlta('norma', norma)}
                             etiqueta="norma"
                             vacio="No hay normas registradas."
                         />
@@ -301,7 +323,7 @@ export default function ServicioForm({ data, setData, errors, processing, onSubm
                 </div>
             </form>
 
-            <Modal show={altaAbierta} onClose={() => setAltaAbierta(false)} maxWidth="md">
+            <Modal show={altaAbierta} onClose={() => setAltaAbierta(false)} maxWidth={alta === 'norma' ? 'xl' : 'md'}>
                 <form onSubmit={guardarAlta} className="p-6">
                     <FormErrorAlert message={altaError} serverErrors={false} className="mt-4" />
                     <h2 className="text-lg font-medium text-gray-900">
@@ -318,6 +340,22 @@ export default function ServicioForm({ data, setData, errors, processing, onSubm
                         />
                         <InputError message={altaError} className="mt-2" />
                     </div>
+                    {alta === 'norma' && (
+                        <div className="mt-4">
+                            <InputLabel htmlFor="alta_descripcion" value="Descripción" />
+                            <textarea
+                                id="alta_descripcion"
+                                value={altaDescripcion}
+                                onChange={(e) => setAltaDescripcion(e.target.value)}
+                                rows={6}
+                                maxLength={2000}
+                                className="mt-1 block w-full rounded-md border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                            />
+                            <p className="mt-1 text-xs text-gray-500">
+                                Se imprime en el reporte de resultados de los análisis que cumplen esta norma.
+                            </p>
+                        </div>
+                    )}
                     <div className="mt-6 flex justify-end gap-3">
                         <SecondaryButton type="button" onClick={() => setAltaAbierta(false)}>Cancelar</SecondaryButton>
                         <PrimaryButton disabled={altaGuardando}>Guardar</PrimaryButton>

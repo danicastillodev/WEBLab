@@ -134,17 +134,18 @@ class ServiciosController extends Controller
             $unico->whereNull('prueba_id');
         }
 
-        // Los catálogos se guardan en mayúsculas: se normaliza antes de validar
-        // para que la regla de unicidad compare contra el valor que se guardará.
-        $request->merge(['nombre' => mb_strtoupper(trim((string) $request->input('nombre')))]);
+        // Se normaliza antes de validar para que la regla de unicidad compare
+        // contra el valor que se guardará.
+        $request->merge(['nombre' => $this->normalizarNombre($catalogo, $request->input('nombre'))]);
 
         $datos = $request->validate([
             'nombre' => ['required', 'string', 'max:150', $unico],
+            ...$this->reglasDescripcion($catalogo),
         ]);
 
-        $registro = $modelo::create(['nombre' => $datos['nombre']]);
+        $registro = $modelo::create($datos);
 
-        return response()->json($registro->only(['id', 'nombre']), 201);
+        return response()->json($this->comoOpcion($catalogo, $registro), 201);
     }
 
     /**
@@ -158,20 +159,28 @@ class ServiciosController extends Controller
         'analista' => 'analista_id',
     ];
 
+    /**
+     * Las normas se pueden modificar (nombre y descripción) pero no eliminar
+     * desde el formulario.
+     */
+    private const CATALOGOS_SOLO_MODIFICABLES = ['norma'];
+
     public function updateCatalogo(Request $request, string $catalogo, int $id): JsonResponse
     {
         abort_unless($request->user()->puede('servicios', 'editar'), 403, 'No tiene permiso para realizar esta acción.');
-        $registro = $this->registroEditable($catalogo, $id);
+        abort_unless(in_array($catalogo, self::CATALOGOS_SOLO_MODIFICABLES, true) || isset(self::CATALOGOS_EDITABLES[$catalogo]), 404);
+        [$modelo, $tabla] = self::CATALOGOS[$catalogo];
+        $registro = $modelo::findOrFail($id);
 
-        [, $tabla] = self::CATALOGOS[$catalogo];
-        $request->merge(['nombre' => mb_strtoupper(trim((string) $request->input('nombre')))]);
+        $request->merge(['nombre' => $this->normalizarNombre($catalogo, $request->input('nombre'))]);
         $datos = $request->validate([
             'nombre' => ['required', 'string', 'max:150', Rule::unique($tabla, 'nombre')->ignore($registro)],
+            ...$this->reglasDescripcion($catalogo),
         ]);
 
         $registro->update($datos);
 
-        return response()->json($registro->only(['id', 'nombre']));
+        return response()->json($this->comoOpcion($catalogo, $registro));
     }
 
     /**
@@ -203,6 +212,33 @@ class ServiciosController extends Controller
         return $modelo::findOrFail($id);
     }
 
+    /**
+     * La norma lleva una descripción larga: es el texto que se imprime en el
+     * reporte de resultados (p. ej. la leyenda de acreditación de la ema).
+     */
+    private function reglasDescripcion(string $catalogo): array
+    {
+        return $catalogo === 'norma'
+            ? ['descripcion' => ['nullable', 'string', 'max:2000']]
+            : [];
+    }
+
+    /**
+     * Los catálogos se guardan en mayúsculas, salvo las normas: sus nombres
+     * respetan la escritura oficial (p. ej. "ema BRUCELLA OVIS").
+     */
+    private function normalizarNombre(string $catalogo, mixed $nombre): string
+    {
+        $nombre = trim((string) $nombre);
+
+        return $catalogo === 'norma' ? $nombre : mb_strtoupper($nombre);
+    }
+
+    private function comoOpcion(string $catalogo, Model $registro): array
+    {
+        return $registro->only($catalogo === 'norma' ? ['id', 'nombre', 'descripcion'] : ['id', 'nombre']);
+    }
+
     private function catalogos(): array
     {
         return [
@@ -211,7 +247,7 @@ class ServiciosController extends Controller
             'tiposMuestra' => TipoMuestra::general()->orderBy('nombre')->get(['id', 'nombre']),
             'areas' => Area::orderBy('nombre')->get(['id', 'nombre']),
             'analistas' => Analista::orderBy('nombre')->get(['id', 'nombre']),
-            'normas' => Norma::orderBy('nombre')->get(['id', 'nombre']),
+            'normas' => Norma::orderBy('nombre')->get(['id', 'nombre', 'descripcion']),
         ];
     }
 
