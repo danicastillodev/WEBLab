@@ -9,6 +9,7 @@ use App\Diagnosticos\Bloques\BetaAgonistas;
 use App\Diagnosticos\Bloques\CultivoMicobacterias;
 use App\Diagnosticos\Bloques\Eliminacion;
 use App\Diagnosticos\Bloques\GeneradorBrucella;
+use App\Diagnosticos\Bloques\GeneradorMuestras;
 use App\Diagnosticos\Bloques\Hallazgos;
 use App\Diagnosticos\Bloques\InformacionAdicional;
 use App\Diagnosticos\Bloques\Observaciones;
@@ -54,7 +55,7 @@ enum PerfilDiagnostico: string
         $clases = match ($this) {
             self::General => [],
             self::Brucella => [GeneradorBrucella::class],
-            self::Pcr => [],
+            self::Pcr => [GeneradorMuestras::class],
             self::Serologia => [PlantillaResultado::class, Observaciones::class, InformacionAdicional::class],
             self::Patologia => [Hallazgos::class, Observaciones::class, InformacionAdicional::class],
             self::Bacteriologia => [AislamientoBacteriano::class, Antibiograma::class, Observaciones::class, InformacionAdicional::class],
@@ -75,12 +76,6 @@ enum PerfilDiagnostico: string
     public function requiereMuestras(): bool
     {
         return ! in_array($this, [self::Patologia, self::Tuberculosis, self::Recepcion], true);
-    }
-
-    /** Si la hoja de resultados lleva el QR para validar el resultado. */
-    public function llevaCodigoQr(): bool
-    {
-        return $this === self::Pcr;
     }
 
     /** @return list<array{value: string, label: string}> */

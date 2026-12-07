@@ -100,11 +100,20 @@ const ESTILOS = `
         margin-top: 2mm;
         font-size: 7.5pt;
         text-transform: uppercase;
+        text-align: justify;
     }
 
     .reporte-resultado {
         flex: 1;
         min-height: 45mm;
+        display: flex;
+        align-items: flex-start;
+        gap: 4mm;
+    }
+
+    .reporte-resultado-cuerpo {
+        flex: 1;
+        min-width: 0;
     }
 
     .reporte-resultado-texto {
@@ -138,17 +147,16 @@ const ESTILOS = `
     .reporte-tabla th { background: #eef2ff; }
 
     .reporte-observaciones {
-        grid-column: 2 / -1;
-        align-self: start;
+        margin-top: 1mm;
         white-space: pre-line;
     }
 
     .reporte-firmas {
         display: grid;
-        grid-template-columns: auto 1fr 1fr;
-        gap: 6mm;
+        grid-template-columns: 1fr 1fr;
+        gap: 12mm;
         align-items: end;
-        min-height: 32mm;
+        min-height: 28mm;
     }
 
     .reporte-firma {
@@ -275,6 +283,9 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
         : '';
 
     const laboratorio = datosGenerales;
+    // En el PCR de influenza aviar la leyenda "Analista" se cambia por el
+    // médico responsable registrado en datos generales.
+    const leyendaAnalista = (muestra.es_influenza_aviar_pcr && laboratorio?.medico_responsable) || 'Analista';
     const domicilio = laboratorio
         ? [laboratorio.direccion, laboratorio.colonia, laboratorio.municipio?.nombre, laboratorio.estado?.nombre].filter(Boolean).join(', ')
         : '';
@@ -327,7 +338,6 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
                 </div>
                 <div className="reporte-fila" style={{ marginTop: '2mm' }}>
                     <Dato etiqueta="Método">{servicio.metodo?.nombre}</Dato>
-                    {medicoMuestra && <Dato etiqueta="Médico de muestra">{medicoMuestra}</Dato>}
                 </div>
             </div>
 
@@ -342,18 +352,28 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
             <Hallazgos extras={diagnostico.extras} />
 
             <div className="reporte-caja reporte-resultado">
-                <p className="reporte-etiqueta">Resultado:</p>
-                <Resultado diagnostico={diagnostico} />
-                <DetalleDiagnostico extras={diagnostico.extras} />
+                <div className="reporte-resultado-cuerpo">
+                    <p className="reporte-etiqueta">Resultado:</p>
+                    <Resultado diagnostico={diagnostico} />
+                    <DetalleDiagnostico extras={diagnostico.extras} />
+                </div>
+                {muestra.url_validacion && (
+                    <div className="reporte-qr">
+                        <QRCodeSVG value={muestra.url_validacion} level="M" marginSize={0} />
+                        <span>Valide este resultado</span>
+                    </div>
+                )}
+            </div>
+
+            <div className="reporte-caja">
+                <p className="reporte-etiqueta">Observaciones:</p>
+                {observaciones && <p className="reporte-observaciones">{observaciones}</p>}
             </div>
 
             <div className="reporte-caja reporte-firmas">
-                <p className="reporte-etiqueta" style={{ alignSelf: observaciones ? 'start' : 'center' }}>Observaciones:</p>
-                {/* Con observaciones, el texto ocupa el primer renglón y las firmas bajan al segundo. */}
-                {observaciones && <p className="reporte-observaciones">{observaciones}</p>}
-                <div className="reporte-firma" style={observaciones ? { gridColumn: 2 } : undefined}>
+                <div className="reporte-firma">
                     {servicio.analista?.nombre}
-                    <strong>Analista</strong>
+                    <strong>{leyendaAnalista}</strong>
                 </div>
                 <div className="reporte-firma">
                     {laboratorio?.jefe_laboratorio}
@@ -370,6 +390,7 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
                     <div style={{ flex: 2 }}>
                         <Dato etiqueta="Explotación">{lugarExplotacion}</Dato>
                         <Dato etiqueta="Función Zootécnica">{historia.funcionZootecnica?.nombre}</Dato>
+                        {medicoMuestra && <Dato etiqueta="Médico de muestra">{medicoMuestra}</Dato>}
                     </div>
                     <Dato etiqueta="Cantidad de Animales">{historia.animales_explotacion ?? 'N/R'}</Dato>
                 </div>
@@ -381,12 +402,6 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
                     <p style={{ fontWeight: 'bold' }}>El presente resultado invalida impresiones anteriores del mismo.</p>
                     {domicilio && <p style={{ marginTop: '2mm' }}>{domicilio}</p>}
                 </div>
-                {muestra.url_validacion && (
-                    <div className="reporte-qr">
-                        <QRCodeSVG value={muestra.url_validacion} level="M" marginSize={0} />
-                        <span>Valide este resultado</span>
-                    </div>
-                )}
                 <div className="reporte-pie-datos">
                     <span>Fecha Impresión: {fechaImpresion}</span>
                     <span />

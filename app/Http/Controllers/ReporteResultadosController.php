@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Diagnosticos\PerfilDiagnostico;
 use App\Models\DatosGeneral;
 use App\Models\Diagnostico;
 use App\Models\HistoriaClinica;
@@ -63,11 +62,14 @@ class ReporteResultadosController extends Controller
 
         $emitidas->each(fn ($m) => $m->diagnostico->impresiones++);
 
-        // Las áreas cuyo perfil lo pide llevan el QR para validar el
+        // Sólo el PCR de influenza aviar lleva el QR para validar el
         // resultado; el folio se crea la primera vez que se imprime.
+        // También firma el médico responsable de influenza aviar en lugar
+        // del analista.
         $emitidas->each(function ($m) {
-            $perfil = $m->servicio?->area?->perfil_diagnostico ?? PerfilDiagnostico::General;
-            $m->setAttribute('url_validacion', $perfil->llevaCodigoQr()
+            $esInfluenzaAviarPcr = (bool) $m->servicio?->esInfluenzaAviarPcr();
+            $m->setAttribute('es_influenza_aviar_pcr', $esInfluenzaAviarPcr);
+            $m->setAttribute('url_validacion', $esInfluenzaAviarPcr
                 ? config('services.validacion.url').'?folio='.$m->diagnostico->asegurarFolioValidacion()
                 : null);
         });

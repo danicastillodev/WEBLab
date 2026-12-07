@@ -472,30 +472,6 @@ class DiagnosticoCapturaTest extends TestCase
             ->assertSessionHasErrors('extras.observaciones.texto');
     }
 
-    public function test_influenza_aviar_pcr_sugiere_el_resultado(): void
-    {
-        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Pcr]);
-        $muestra = $this->analisis(descripcion: 'Influenza Aviar PCR');
-        $user = $this->analista();
-
-        $this->actingAs($user)->get(route('diagnosticos.edit', $muestra))
-            ->assertInertia(fn ($page) => $page->where(
-                'resultadoSugerido',
-                '<p>5 SUERO SANGUINEO PARA EL DIAGNÓSTICO DE INFLUENZA AVIAR MEDIANTE RT-PCR EN TIEMPO REAL</p>',
-            ));
-    }
-
-    public function test_otros_analisis_no_sugieren_resultado(): void
-    {
-        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Pcr]);
-        $user = $this->analista();
-
-        foreach (['INFLUENZA PORCINA PCR', 'INFLUENZA AVIAR HI', 'PRRS PCR'] as $descripcion) {
-            $this->actingAs($user)->get(route('diagnosticos.edit', $this->analisis(descripcion: $descripcion)))
-                ->assertInertia(fn ($page) => $page->where('resultadoSugerido', null));
-        }
-    }
-
     public function test_un_area_sin_el_bloque_no_guarda_sus_datos(): void
     {
         $muestra = $this->analisis();
@@ -629,7 +605,7 @@ class DiagnosticoCapturaTest extends TestCase
     public function test_cada_area_del_sistema_anterior_trae_sus_bloques(): void
     {
         $esperados = [
-            'pcr' => [],
+            'pcr' => ['generador_muestras'],
             'patologia' => ['hallazgos', 'observaciones', 'informacion_adicional'],
             'bacteriologia' => ['aislamientos', 'antibiograma', 'observaciones', 'informacion_adicional'],
             'virologia' => ['aislamiento_viral', 'titulos_hi', 'observaciones'],

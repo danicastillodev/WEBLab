@@ -11,7 +11,20 @@ import { EstadoAnalisis } from './_estados';
 const ETIQUETAS_RESULTADO = { negativo: 'Negativo', positivo: 'Positivo', sospechoso: 'Sospechoso' };
 
 const filaVacia = () => ({ cantidad: '', identificacion: '', resultado: '', aretes: '' });
-const estaVacia = (m) => !m.cantidad && !m.identificacion && !m.resultado && !m.aretes;
+// Una fila precargada (una por tipo de muestra) que no se ha tocado cuenta como vacía.
+const estaVacia = (m) => m.precargada || (!m.cantidad && !m.identificacion && !m.resultado && !m.aretes);
+
+/**
+ * Filas con las que arranca un diagnóstico nuevo: con varios tipos de
+ * muestra, una por tipo con su cantidad (falta elegir el resultado); si no,
+ * una vacía.
+ */
+function filasIniciales(desglose) {
+    if (desglose.length < 2) return [filaVacia()];
+    return desglose.map((d) => ({
+        cantidad: String(d.cantidad), identificacion: d.tipo, resultado: '', aretes: '', precargada: true,
+    }));
+}
 
 /** "2026-08-25" (o con hora) → "25/08/2026". */
 function formatFecha(valor) {
@@ -105,7 +118,7 @@ function EditorResultado({ valor, onChange, maximo, deshabilitado }) {
     );
 }
 
-export default function Captura({ analisis, diagnostico, perfil, resultados, resultadoSugerido, maximoResultado, permisos }) {
+export default function Captura({ analisis, diagnostico, perfil, resultados, maximoResultado, permisos }) {
     const { flash } = usePage().props;
     const historia = analisis.historia_clinica;
     const tipoMuestra = analisis.tipo_muestra?.nombre ?? '';
@@ -114,14 +127,13 @@ export default function Captura({ analisis, diagnostico, perfil, resultados, res
 
     const { data, setData, post, transform, processing, errors, isDirty } = useForm({
         fecha_realizacion: aPicker(diagnostico?.fecha_realizacion) || hoy(),
-        // Un diagnóstico nuevo arranca con una fila lista para capturar.
+        // Un diagnóstico nuevo arranca con sus filas listas para capturar.
         muestras: diagnostico?.muestras?.length
             ? diagnostico.muestras.map(({ cantidad, identificacion, resultado, aretes }) => ({
                 cantidad: String(cantidad), identificacion, resultado, aretes: aretes ?? '',
             }))
-            : editable ? [filaVacia()] : [],
-        // Sin resultado guardado, arranca con el texto sugerido del análisis (si tiene).
-        resultado: diagnostico?.resultado || (editable ? resultadoSugerido ?? '' : ''),
+            : editable ? filasIniciales(desglose) : [],
+        resultado: diagnostico?.resultado ?? '',
         // Datos de los bloques del perfil del área, por clave.
         extras: Object.fromEntries(perfil.bloques.map((b) => [b.clave, b.valor ?? {}])),
     });
@@ -131,7 +143,9 @@ export default function Captura({ analisis, diagnostico, perfil, resultados, res
     function cambiarMuestra(i, campo, valor) {
         setData('muestras', data.muestras.map((m, j) => {
             if (j !== i) return m;
-            const nueva = { ...m, [campo]: valor };
+            // Al tocarla deja de ser precargada y ya se envía.
+            const { precargada, ...resto } = m;
+            const nueva = { ...resto, [campo]: valor };
             // Al escribir la cantidad, la identificación se llena con el tipo
             // de muestra de la historia (ej. "SUERO SANGUINEO") si está vacía.
             if (campo === 'cantidad' && valor !== '' && !m.identificacion) {
@@ -146,7 +160,7 @@ export default function Captura({ analisis, diagnostico, perfil, resultados, res
 
     function enviar(accion) {
         // Las filas que quedaron sin tocar no se mandan, para que guardar sin
-        // capturar muestras no falle por la fila vacía inicial.
+        // capturar muestras no falle por las filas iniciales.
         // Va por POST con _method=put: si un bloque trae archivos se envía
         // como multipart, y PHP no lee multipart en un PUT.
         transform((d) => ({ ...d, _method: 'put', accion, muestras: d.muestras.filter((m) => !estaVacia(m)) }));
