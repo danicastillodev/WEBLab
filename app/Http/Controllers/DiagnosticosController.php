@@ -85,6 +85,8 @@ class DiagnosticosController extends Controller
             ->with([
                 'historiaClinica:id,numero_caso,fecha_recepcion',
                 'servicio:id,siglas,descripcion',
+                // Para desglosar la cantidad por tipo de muestra.
+                'tiposMuestra:id,nombre',
                 'diagnostico:id,muestra_id,estado,fecha_realizacion,fecha_emision,created_by',
                 'diagnostico.creadoPor:id,name',
             ])
@@ -130,6 +132,7 @@ class DiagnosticosController extends Controller
             'servicio:id,siglas,descripcion,area_id',
             'servicio.area:id,perfil_diagnostico',
             'tipoMuestra:id,nombre',
+            'tiposMuestra:id,nombre',
             'diagnostico.muestras',
             'diagnostico.creadoPor:id,name',
         ]);

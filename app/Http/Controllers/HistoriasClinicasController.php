@@ -660,11 +660,7 @@ class HistoriasClinicasController extends Controller
             'animales_explotacion' => ['nullable', 'integer', 'min:0'],
             'animales_muertos' => ['nullable', 'integer', 'min:0'],
             'animales_enfermos' => ['nullable', 'integer', 'min:0'],
-            // Obligatorio si la historia trae un PCR de influenza aviar.
-            'medico_muestra' => [
-                Rule::requiredIf(fn () => $this->llevaInfluenzaAviarPcr($request->input('muestras'))),
-                'nullable', 'string', 'max:150',
-            ],
+            'medico_muestra' => ['nullable', 'string', 'max:150'],
             'notas_adicionales' => ['nullable', 'string', 'max:512'],
             'muestras' => ['required', 'array', 'min:1'],
             'muestras.*.servicio_id' => ['required', 'integer', 'exists:servicios,id'],
@@ -676,16 +672,6 @@ class HistoriasClinicasController extends Controller
             'respuestas' => ['nullable', 'array'],
             'respuestas.*' => ['nullable', 'string', 'max:2000'],
         ];
-    }
-
-    /** Si alguno de los análisis solicitados es un PCR de influenza aviar. */
-    private function llevaInfluenzaAviarPcr(mixed $muestras): bool
-    {
-        $ids = collect(is_array($muestras) ? $muestras : [])
-            ->pluck('servicio_id')->filter(fn ($id) => is_numeric($id))->all();
-
-        return $ids !== [] && Servicio::whereIn('id', $ids)->get(['id', 'descripcion'])
-            ->contains(fn (Servicio $servicio) => $servicio->esInfluenzaAviarPcr());
     }
 
     public function destroy(HistoriaClinica $historiaClinica): RedirectResponse

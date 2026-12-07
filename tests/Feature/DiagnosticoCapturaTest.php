@@ -114,6 +114,8 @@ class DiagnosticoCapturaTest extends TestCase
         $this->assertSame('Diagnosticos/Captura', $this->actingAs($this->analista())->get(route('diagnosticos.edit', $muestra))->viewData('page')['component']);
         $this->assertSame('Caprino', $props['analisis']['historia_clinica']['especie']['nombre']);
         $this->assertSame('SUERO SANGUINEO', $props['analisis']['tipo_muestra']['nombre']);
+        // La tabla de muestras se desglosa con los tipos de muestra del análisis.
+        $this->assertArrayHasKey('tipos_muestra', $props['analisis']);
         $this->assertNull($props['diagnostico']);
         $this->assertSame(['guardar' => true, 'emitir' => true, 'cancelar' => true], $props['permisos']);
     }
