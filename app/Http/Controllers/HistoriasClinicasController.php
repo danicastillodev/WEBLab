@@ -563,23 +563,27 @@ class HistoriasClinicasController extends Controller
     }
 
     /**
-     * Crea los análisis de la historia con sus tipos de muestra. El primero
-     * queda además en `tipo_muestra_id`, que es el que usa el diagnóstico.
+     * Crea los análisis de la historia con sus tipos de muestra, cada uno con
+     * su cantidad. La cantidad del análisis es la suma de todas, y el primer
+     * tipo queda además en `tipo_muestra_id`, que es el que usa el diagnóstico.
      *
      * @param  array<int, array<string, mixed>>  $muestras
      */
     private function guardarMuestras(HistoriaClinica $historia, array $muestras): void
     {
         foreach ($muestras as $datos) {
-            $tipos = array_values($datos['tipos_muestra'] ?? []);
+            $tipos = collect($datos['tipos_muestra'] ?? [])->values();
 
             $muestra = $historia->muestras()->create([
                 ...Arr::except($datos, 'tipos_muestra'),
-                'tipo_muestra_id' => $tipos[0] ?? null,
+                'cantidad' => $tipos->isEmpty() ? $datos['cantidad'] : $tipos->sum('cantidad'),
+                'tipo_muestra_id' => $tipos->first()['id'] ?? null,
             ]);
 
             $muestra->tiposMuestra()->sync(
-                collect($tipos)->mapWithKeys(fn ($id, $orden) => [$id => ['orden' => $orden]])->all()
+                $tipos->mapWithKeys(fn ($tipo, $orden) => [
+                    $tipo['id'] => ['orden' => $orden, 'cantidad' => $tipo['cantidad']],
+                ])->all()
             );
         }
     }
@@ -656,16 +660,32 @@ class HistoriasClinicasController extends Controller
             'animales_explotacion' => ['nullable', 'integer', 'min:0'],
             'animales_muertos' => ['nullable', 'integer', 'min:0'],
             'animales_enfermos' => ['nullable', 'integer', 'min:0'],
+            // Obligatorio si la historia trae un PCR de influenza aviar.
+            'medico_muestra' => [
+                Rule::requiredIf(fn () => $this->llevaInfluenzaAviarPcr($request->input('muestras'))),
+                'nullable', 'string', 'max:150',
+            ],
             'notas_adicionales' => ['nullable', 'string', 'max:512'],
             'muestras' => ['required', 'array', 'min:1'],
             'muestras.*.servicio_id' => ['required', 'integer', 'exists:servicios,id'],
             'muestras.*.cantidad' => ['required', 'integer', 'min:1'],
             'muestras.*.tipos_muestra' => ['nullable', 'array'],
-            'muestras.*.tipos_muestra.*' => ['integer', 'distinct', 'exists:tipo_muestras,id'],
+            'muestras.*.tipos_muestra.*.id' => ['required', 'integer', 'distinct', 'exists:tipo_muestras,id'],
+            'muestras.*.tipos_muestra.*.cantidad' => ['required', 'integer', 'min:1'],
             'muestras.*.notas' => ['nullable', 'string', 'max:1000'],
             'respuestas' => ['nullable', 'array'],
             'respuestas.*' => ['nullable', 'string', 'max:2000'],
         ];
+    }
+
+    /** Si alguno de los análisis solicitados es un PCR de influenza aviar. */
+    private function llevaInfluenzaAviarPcr(mixed $muestras): bool
+    {
+        $ids = collect(is_array($muestras) ? $muestras : [])
+            ->pluck('servicio_id')->filter(fn ($id) => is_numeric($id))->all();
+
+        return $ids !== [] && Servicio::whereIn('id', $ids)->get(['id', 'descripcion'])
+            ->contains(fn (Servicio $servicio) => $servicio->esInfluenzaAviarPcr());
     }
 
     public function destroy(HistoriaClinica $historiaClinica): RedirectResponse
@@ -692,8 +712,8 @@ class HistoriasClinicasController extends Controller
         $errores = [];
         foreach ($muestras as $i => $muestra) {
             foreach ($muestra['tipos_muestra'] ?? [] as $j => $tipo) {
-                if (! in_array((int) $tipo, $permitidos->get($muestra['servicio_id'], []), false)) {
-                    $errores["muestras.{$i}.tipos_muestra.{$j}"] = 'El tipo de muestra no corresponde al análisis seleccionado.';
+                if (! in_array((int) $tipo['id'], $permitidos->get($muestra['servicio_id'], []), false)) {
+                    $errores["muestras.{$i}.tipos_muestra.{$j}.id"] = 'El tipo de muestra no corresponde al análisis seleccionado.';
                 }
             }
         }

@@ -506,7 +506,6 @@ class ComposerStaticInitc11f150be0732951857d8d4830647cd5
         'App\\Diagnosticos\\Bloques\\GeneradorBrucella' => __DIR__ . '/../..' . '/app/Diagnosticos/Bloques/GeneradorBrucella.php',
         'App\\Diagnosticos\\Bloques\\Hallazgos' => __DIR__ . '/../..' . '/app/Diagnosticos/Bloques/Hallazgos.php',
         'App\\Diagnosticos\\Bloques\\InformacionAdicional' => __DIR__ . '/../..' . '/app/Diagnosticos/Bloques/InformacionAdicional.php',
-        'App\\Diagnosticos\\Bloques\\MedicoMuestra' => __DIR__ . '/../..' . '/app/Diagnosticos/Bloques/MedicoMuestra.php',
         'App\\Diagnosticos\\Bloques\\Observaciones' => __DIR__ . '/../..' . '/app/Diagnosticos/Bloques/Observaciones.php',
         'App\\Diagnosticos\\Bloques\\PlantillaResultado' => __DIR__ . '/../..' . '/app/Diagnosticos/Bloques/PlantillaResultado.php',
         'App\\Diagnosticos\\Bloques\\TitulosHi' => __DIR__ . '/../..' . '/app/Diagnosticos/Bloques/TitulosHi.php',

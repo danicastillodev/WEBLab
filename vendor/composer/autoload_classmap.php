@@ -21,7 +21,6 @@ return array(
     'App\\Diagnosticos\\Bloques\\GeneradorBrucella' => $baseDir . '/app/Diagnosticos/Bloques/GeneradorBrucella.php',
     'App\\Diagnosticos\\Bloques\\Hallazgos' => $baseDir . '/app/Diagnosticos/Bloques/Hallazgos.php',
     'App\\Diagnosticos\\Bloques\\InformacionAdicional' => $baseDir . '/app/Diagnosticos/Bloques/InformacionAdicional.php',
-    'App\\Diagnosticos\\Bloques\\MedicoMuestra' => $baseDir . '/app/Diagnosticos/Bloques/MedicoMuestra.php',
     'App\\Diagnosticos\\Bloques\\Observaciones' => $baseDir . '/app/Diagnosticos/Bloques/Observaciones.php',
     'App\\Diagnosticos\\Bloques\\PlantillaResultado' => $baseDir . '/app/Diagnosticos/Bloques/PlantillaResultado.php',
     'App\\Diagnosticos\\Bloques\\TitulosHi' => $baseDir . '/app/Diagnosticos/Bloques/TitulosHi.php',

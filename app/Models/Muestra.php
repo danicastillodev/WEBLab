@@ -72,7 +72,7 @@ class Muestra extends Model
     public function tiposMuestra(): BelongsToMany
     {
         return $this->belongsToMany(TipoMuestra::class, 'muestra_tipo_muestra')
-            ->withPivot('orden')
+            ->withPivot('orden', 'cantidad')
             ->orderBy('muestra_tipo_muestra.orden');
     }
 

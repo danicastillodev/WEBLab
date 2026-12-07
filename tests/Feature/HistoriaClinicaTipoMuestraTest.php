@@ -91,12 +91,38 @@ class HistoriaClinicaTipoMuestraTest extends TestCase
 
         $this->actingAs($this->admin())
             ->post(route('historias-clinicas.store'), $this->datosHistoria([
-                'servicio_id' => $servicio->id, 'tipos_muestra' => [$suero->id],
+                'servicio_id' => $servicio->id, 'tipos_muestra' => [['id' => $suero->id, 'cantidad' => 1]],
             ]))
             ->assertSessionHasNoErrors()
             ->assertRedirect();
 
         $this->assertDatabaseHas('muestras', ['servicio_id' => $servicio->id, 'tipo_muestra_id' => $suero->id]);
+    }
+
+    public function test_un_pcr_de_influenza_aviar_requiere_medico_de_muestra(): void
+    {
+        $servicio = Servicio::create(['clave' => 'PCR10', 'descripcion' => 'INFLUENZA AVIAR PCR', 'activo' => true]);
+        $datos = $this->datosHistoria(['servicio_id' => $servicio->id]);
+
+        $this->actingAs($this->admin())
+            ->post(route('historias-clinicas.store'), $datos)
+            ->assertSessionHasErrors('medico_muestra');
+        $this->assertDatabaseCount('historias_clinicas', 0);
+
+        $this->actingAs($this->admin())
+            ->post(route('historias-clinicas.store'), [...$datos, 'medico_muestra' => 'MVZ Juan López'])
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('historias_clinicas', ['medico_muestra' => 'MVZ Juan López']);
+    }
+
+    public function test_otros_analisis_no_requieren_medico_de_muestra(): void
+    {
+        $servicio = Servicio::create(['clave' => 'PCR03', 'descripcion' => 'INFLUENZA PORCINA PCR', 'activo' => true]);
+
+        $this->actingAs($this->admin())
+            ->post(route('historias-clinicas.store'), $this->datosHistoria(['servicio_id' => $servicio->id]))
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('historias_clinicas', ['medico_muestra' => null]);
     }
 
     public function test_propietario_y_direccion_son_obligatorios(): void
@@ -148,9 +174,9 @@ class HistoriaClinicaTipoMuestraTest extends TestCase
 
         $this->actingAs($this->admin())
             ->post(route('historias-clinicas.store'), $this->datosHistoria([
-                'servicio_id' => $servicio->id, 'tipos_muestra' => [$agua->id],
+                'servicio_id' => $servicio->id, 'tipos_muestra' => [['id' => $agua->id, 'cantidad' => 1]],
             ]))
-            ->assertSessionHasErrors('muestras.0.tipos_muestra.0');
+            ->assertSessionHasErrors('muestras.0.tipos_muestra.0.id');
 
         $this->assertDatabaseCount('muestras', 0);
     }
@@ -164,7 +190,7 @@ class HistoriaClinicaTipoMuestraTest extends TestCase
 
         $this->actingAs($this->admin())
             ->post(route('historias-clinicas.store'), $this->datosHistoria([
-                'servicio_id' => $servicio->id, 'tipos_muestra' => [$heces->id, $suero->id],
+                'servicio_id' => $servicio->id, 'tipos_muestra' => [['id' => $heces->id, 'cantidad' => 4], ['id' => $suero->id, 'cantidad' => 2]],
             ]))
             ->assertSessionHasNoErrors();
 
@@ -172,12 +198,16 @@ class HistoriaClinicaTipoMuestraTest extends TestCase
         // El primero también queda como el tipo de muestra del análisis.
         $this->assertSame($heces->id, $muestra->tipo_muestra_id);
         $this->assertSame(['HECES', 'SUERO'], $muestra->tiposMuestra->pluck('nombre')->all());
+        // Cada tipo guarda su cantidad y la del análisis es la suma.
+        $this->assertSame([4, 2], $muestra->tiposMuestra->pluck('pivot.cantidad')->map(fn ($c) => (int) $c)->all());
+        $this->assertSame(6, (int) $muestra->cantidad);
 
         $this->actingAs($this->admin())
             ->get(route('historias-clinicas.edit', $muestra->historia_clinica_id))
             ->assertInertia(fn ($page) => $page
                 ->where('historia.muestras.0.tipos_muestra.0.id', $heces->id)
-                ->where('historia.muestras.0.tipos_muestra.1.id', $suero->id));
+                ->where('historia.muestras.0.tipos_muestra.1.id', $suero->id)
+                ->where('historia.muestras.0.tipos_muestra.1.pivot.cantidad', 2));
     }
 
     public function test_rechaza_un_tipo_de_muestra_repetido(): void
@@ -188,9 +218,24 @@ class HistoriaClinicaTipoMuestraTest extends TestCase
 
         $this->actingAs($this->admin())
             ->post(route('historias-clinicas.store'), $this->datosHistoria([
-                'servicio_id' => $servicio->id, 'tipos_muestra' => [$suero->id, $suero->id],
+                'servicio_id' => $servicio->id, 'tipos_muestra' => [['id' => $suero->id, 'cantidad' => 1], ['id' => $suero->id, 'cantidad' => 1]],
             ]))
-            ->assertSessionHasErrors('muestras.0.tipos_muestra.0');
+            ->assertSessionHasErrors('muestras.0.tipos_muestra.0.id');
+
+        $this->assertDatabaseCount('muestras', 0);
+    }
+
+    public function test_cada_tipo_de_muestra_requiere_una_cantidad_valida(): void
+    {
+        $suero = TipoMuestra::create(['nombre' => 'SUERO']);
+        $servicio = Servicio::create(['clave' => 'COPRO', 'descripcion' => 'Coprológico', 'activo' => true]);
+        $servicio->tiposMuestra()->attach($suero);
+
+        $this->actingAs($this->admin())
+            ->post(route('historias-clinicas.store'), $this->datosHistoria([
+                'servicio_id' => $servicio->id, 'tipos_muestra' => [['id' => $suero->id, 'cantidad' => 0]],
+            ]))
+            ->assertSessionHasErrors('muestras.0.tipos_muestra.0.cantidad');
 
         $this->assertDatabaseCount('muestras', 0);
     }

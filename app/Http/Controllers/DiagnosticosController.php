@@ -260,11 +260,11 @@ class DiagnosticosController extends Controller
      */
     private function resultadoSugerido(Muestra $muestra): ?string
     {
-        $analisis = mb_strtoupper(trim((string) $muestra->servicio?->descripcion));
-
-        if (! str_contains($analisis, 'INFLUENZA AVIAR') || ! str_contains($analisis, 'PCR')) {
+        if (! $muestra->servicio?->esInfluenzaAviarPcr()) {
             return null;
         }
+
+        $analisis = mb_strtoupper(trim((string) $muestra->servicio->descripcion));
 
         $analisis = trim(preg_replace('/\s*(RT-)?PCR$/u', '', $analisis));
         $tipo = mb_strtoupper(trim((string) $muestra->tipoMuestra?->nombre));
@@ -318,7 +318,6 @@ class DiagnosticosController extends Controller
             'muestras.*.cantidad.min' => 'La cantidad debe ser al menos 1.',
             'muestras.*.identificacion.required' => 'Falta el tipo.',
             'muestras.*.resultado.required' => 'Elige el resultado.',
-            'extras.medico_muestra.nombre.required' => 'Captura el médico de muestra antes de emitir un PCR de influenza.',
             'muestras.*.aretes.max' => 'Los identificadores no pueden pasar de :max caracteres.',
         ]);
 

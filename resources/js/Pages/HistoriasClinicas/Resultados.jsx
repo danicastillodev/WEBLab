@@ -253,13 +253,17 @@ function Resultado({ diagnostico }) {
 function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fechaImpresion }) {
     const diagnostico = muestra.diagnostico;
     const observaciones = diagnostico.extras?.observaciones?.texto;
-    const medicoMuestra = diagnostico.extras?.medico_muestra?.nombre;
+    const medicoMuestra = historia.medico_muestra;
     const servicio = muestra.servicio ?? {};
     const caso = [historia.numero_caso, servicio.siglas].filter(Boolean).join('-');
 
     // "Realizado en": cuántas muestras se trabajaron y de qué tipo.
     const trabajadas = (diagnostico.muestras ?? []).reduce((suma, m) => suma + Number(m.cantidad || 0), 0) || muestra.cantidad;
-    const realizadoEn = [trabajadas, (muestra.tipos_muestra ?? []).map((t) => t.nombre).join(', ')].filter(Boolean).join(' ');
+    // Con varios tipos, cada uno con su cantidad capturada en la historia.
+    const tipos = muestra.tipos_muestra ?? [];
+    const realizadoEn = tipos.length > 1
+        ? (muestra.tipos_muestra ?? []).map((t) => `${t.pivot?.cantidad ?? ''} ${t.nombre}`.trim()).join(', ')
+        : [trabajadas, tipos[0]?.nombre].filter(Boolean).join(' ');
 
     const direccion = historia.direccion;
     const calle = direccion

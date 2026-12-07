@@ -37,12 +37,13 @@ function datosDeHistoria(historia) {
         animales_muertos:      texto(historia.animales_muertos),
         animales_enfermos:     texto(historia.animales_enfermos),
         funcion_zootecnica_id: texto(historia.funcion_zootecnica_id),
+        medico_muestra:        texto(historia.medico_muestra),
         notas_adicionales:     texto(historia.notas_adicionales),
         muestras: historia.muestras.length
             ? historia.muestras.map((m) => ({
                 servicio_id:     texto(m.servicio_id),
                 cantidad:        m.cantidad ?? 1,
-                tipos_muestra:   (m.tipos_muestra ?? []).map((t) => t.id),
+                tipos_muestra:   (m.tipos_muestra ?? []).map((t) => ({ id: t.id, cantidad: t.pivot?.cantidad ?? 1 })),
                 notas:           texto(m.notas),
             }))
             : [{ ...MUESTRA_VACIA }],
@@ -85,42 +86,60 @@ function Modal({ title, onClose, children }) {
     );
 }
 
+/** Suma de las cantidades de los tipos de muestra de un análisis. */
+const sumaCantidades = (tipos) => tipos.reduce((suma, t) => suma + (Number(t.cantidad) || 0), 0);
+
 /**
- * Tipos de muestra de un análisis: los elegidos se muestran como etiquetas que
- * se pueden quitar, y el selector agrega otro de los del análisis.
+ * Tipos de muestra de un análisis, cada uno con su cantidad. El selector
+ * agrega otro de los del análisis y la ✕ lo quita.
+ *
+ * `value` es [{ id, cantidad }].
  */
-function TiposMuestraAnalisis({ value, onChange, opciones, disabled }) {
-    const elegidos = value
-        .map((id) => opciones.find((t) => t.id === id))
-        .filter(Boolean);
-    const disponibles = opciones.filter((t) => !value.includes(t.id));
+function TiposMuestraAnalisis({ value, onChange, opciones, disabled, errores = {} }) {
+    const ids = value.map((t) => t.id);
+    const disponibles = opciones.filter((t) => !ids.includes(t.id));
+    const nombre = (id) => opciones.find((t) => t.id === id)?.nombre ?? '';
+
+    const cambiarCantidad = (id, cantidad) =>
+        onChange(value.map((t) => (t.id === id ? { ...t, cantidad } : t)));
 
     return (
-        <div>
-            {elegidos.length > 0 && (
-                <div className="mt-1 flex flex-wrap gap-2">
-                    {elegidos.map((t) => (
-                        <span key={t.id} className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-3 py-1 text-sm text-indigo-700 ring-1 ring-indigo-200">
-                            {t.nombre}
-                            <button
-                                type="button"
-                                onClick={() => onChange(value.filter((id) => id !== t.id))}
-                                className="text-indigo-400 hover:text-indigo-700"
-                                title={`Quitar ${t.nombre}`}
-                            >
-                                ✕
-                            </button>
+        <div className="space-y-2">
+            {value.map((t, j) => (
+                <div key={t.id}>
+                    <div className="flex items-center gap-2">
+                        <span className="flex-1 truncate rounded-md bg-indigo-50 px-3 py-2 text-sm text-indigo-700 ring-1 ring-indigo-200">
+                            {nombre(t.id)}
                         </span>
-                    ))}
+                        <TextInput
+                            type="number"
+                            min="1"
+                            value={t.cantidad}
+                            onChange={(e) => cambiarCantidad(t.id, e.target.value)}
+                            className="block w-24"
+                            aria-label={`Cantidad de ${nombre(t.id)}`}
+                        />
+                        <button
+                            type="button"
+                            onClick={() => onChange(value.filter((x) => x.id !== t.id))}
+                            className="px-1 text-gray-400 hover:text-red-600"
+                            title={`Quitar ${nombre(t.id)}`}
+                        >
+                            ✕
+                        </button>
+                    </div>
+                    {(errores[`${j}.cantidad`] || errores[`${j}.id`]) && (
+                        <p className="mt-1 text-sm text-red-600">{errores[`${j}.cantidad`] || errores[`${j}.id`]}</p>
+                    )}
                 </div>
-            )}
+            ))}
             <select
                 value=""
-                onChange={(e) => e.target.value && onChange([...value, Number(e.target.value)])}
+                onChange={(e) => e.target.value && onChange([...value, { id: Number(e.target.value), cantidad: 1 }])}
                 disabled={disabled || disponibles.length === 0}
                 className={selectClass}
             >
-                <option value="">{elegidos.length ? '+ Agregar otro tipo' : '— Selecciona —'}</option>
+                <option value="">{value.length ? '+ Agregar otro tipo' : '— Selecciona —'}</option>
                 {disponibles.map((t) => (
                     <option key={t.id} value={t.id}>{t.nombre}</option>
                 ))}
@@ -158,10 +177,17 @@ export default function Create({ propietarios: initPropietarios, direcciones: in
         animales_muertos:       '',
         animales_enfermos:      '',
         funcion_zootecnica_id:  '',
+        medico_muestra:         '',
         notas_adicionales:      '',
         muestras:        [{ ...MUESTRA_VACIA }],
         // { [pregunta_id]: respuesta } — se envía junto con la historia.
         respuestas:      {},
+    });
+
+    // El médico de muestra es obligatorio si se solicita un PCR de influenza aviar.
+    const requiereMedicoMuestra = data.muestras.some((m) => {
+        const descripcion = (servicios.find((s) => String(s.id) === String(m.servicio_id))?.descripcion ?? '').toUpperCase();
+        return descripcion.includes('INFLUENZA AVIAR') && descripcion.includes('PCR');
     });
 
     const direccionesPropietario = direcciones.filter(
@@ -224,6 +250,8 @@ export default function Create({ propietarios: initPropietarios, direcciones: in
         const patch = { [field]: value };
         // Los tipos de muestra dependen del análisis: al cambiarlo se vacían.
         if (field === 'servicio_id') patch.tipos_muestra = [];
+        // Con tipos de muestra, la cantidad del análisis es la suma de las suyas.
+        if (field === 'tipos_muestra' && value.length) patch.cantidad = sumaCantidades(value);
         const updated = data.muestras.map((m, i) => i === index ? { ...m, ...patch } : m);
         setData('muestras', updated);
     }
@@ -1129,37 +1157,39 @@ export default function Create({ propietarios: initPropietarios, direcciones: in
                                             )}
                                         </div>
 
-                                        <div className="grid grid-cols-2 gap-3">
-                                            {/* Cantidad */}
+                                        <div className="grid grid-cols-3 gap-3">
+                                            {/* Tipos de muestra, cada uno con su cantidad */}
+                                            <div className="col-span-2">
+                                                <InputLabel value="Tipos de muestra y cantidad" />
+                                                <div className="mt-1">
+                                                    <TiposMuestraAnalisis
+                                                        value={muestra.tipos_muestra ?? []}
+                                                        onChange={(tipos) => updateMuestra(index, 'tipos_muestra', tipos)}
+                                                        opciones={servicios.find((s) => String(s.id) === String(muestra.servicio_id))?.tipos_muestra ?? []}
+                                                        disabled={!muestra.servicio_id}
+                                                        errores={Object.fromEntries(
+                                                            Object.entries(errors)
+                                                                .filter(([clave]) => clave.startsWith(`muestras.${index}.tipos_muestra.`))
+                                                                .map(([clave, mensaje]) => [clave.slice(`muestras.${index}.tipos_muestra.`.length), mensaje]),
+                                                        )}
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            {/* Cantidad del análisis: la suma de los tipos, o capturada si no hay tipos */}
                                             <div>
-                                                <InputLabel value="Cantidad" />
+                                                <InputLabel value={(muestra.tipos_muestra ?? []).length ? 'Cantidad total' : 'Cantidad'} />
                                                 <TextInput
                                                     type="number"
                                                     min="1"
                                                     value={muestra.cantidad}
                                                     onChange={(e) => updateMuestra(index, 'cantidad', e.target.value)}
-                                                    className="mt-1 block w-full"
+                                                    readOnly={(muestra.tipos_muestra ?? []).length > 0}
+                                                    className="mt-1 block w-full read-only:bg-gray-100"
                                                 />
                                                 {errors[`muestras.${index}.cantidad`] && (
                                                     <p className="mt-1 text-sm text-red-600">{errors[`muestras.${index}.cantidad`]}</p>
                                                 )}
-                                            </div>
-
-                                            {/* Tipo de muestra */}
-                                            <div>
-                                                <InputLabel value="Tipos de muestra" />
-                                                <TiposMuestraAnalisis
-                                                    value={muestra.tipos_muestra ?? []}
-                                                    onChange={(ids) => updateMuestra(index, 'tipos_muestra', ids)}
-                                                    opciones={servicios.find((s) => String(s.id) === String(muestra.servicio_id))?.tipos_muestra ?? []}
-                                                    disabled={!muestra.servicio_id}
-                                                />
-                                                {Object.entries(errors)
-                                                    .filter(([clave]) => clave.startsWith(`muestras.${index}.tipos_muestra`))
-                                                    .slice(0, 1)
-                                                    .map(([clave, mensaje]) => (
-                                                        <p key={clave} className="mt-1 text-sm text-red-600">{mensaje}</p>
-                                                    ))}
                                             </div>
                                         </div>
 
@@ -1400,6 +1430,19 @@ export default function Create({ propietarios: initPropietarios, direcciones: in
                                     ))}
                                 </select>
                                 <InputError message={errors.explotacion_id} className="mt-2" />
+                            </div>
+
+                            {/* Médico de muestra */}
+                            <div>
+                                <InputLabel htmlFor="medico_muestra" value="Médico de muestra" required={requiereMedicoMuestra} />
+                                <TextInput
+                                    id="medico_muestra"
+                                    value={data.medico_muestra}
+                                    onChange={(e) => setData('medico_muestra', e.target.value)}
+                                    maxLength={150}
+                                    className="mt-1 block w-full"
+                                />
+                                <InputError message={errors.medico_muestra} className="mt-2" />
                             </div>
 
                             {/* Notas adicionales */}
