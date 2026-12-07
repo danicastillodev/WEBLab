@@ -1157,7 +1157,7 @@ export default function Create({ propietarios: initPropietarios, direcciones: in
 
                                         <div className="grid grid-cols-3 gap-3">
                                             {/* Tipos de muestra, cada uno con su cantidad */}
-                                            <div className="col-span-2">
+                                            <div className={(muestra.tipos_muestra ?? []).length ? 'col-span-3' : 'col-span-2'}>
                                                 <InputLabel value="Tipos de muestra y cantidad" />
                                                 <div className="mt-1">
                                                     <TiposMuestraAnalisis
@@ -1174,21 +1174,23 @@ export default function Create({ propietarios: initPropietarios, direcciones: in
                                                 </div>
                                             </div>
 
-                                            {/* Cantidad del análisis: la suma de los tipos, o capturada si no hay tipos */}
-                                            <div>
-                                                <InputLabel value={(muestra.tipos_muestra ?? []).length ? 'Cantidad total' : 'Cantidad'} />
-                                                <TextInput
-                                                    type="number"
-                                                    min="1"
-                                                    value={muestra.cantidad}
-                                                    onChange={(e) => updateMuestra(index, 'cantidad', e.target.value)}
-                                                    readOnly={(muestra.tipos_muestra ?? []).length > 0}
-                                                    className="mt-1 block w-full read-only:bg-gray-100"
-                                                />
-                                                {errors[`muestras.${index}.cantidad`] && (
-                                                    <p className="mt-1 text-sm text-red-600">{errors[`muestras.${index}.cantidad`]}</p>
-                                                )}
-                                            </div>
+                                            {/* Sin tipos de muestra la cantidad se captura aquí; con tipos,
+                                                cada uno lleva la suya y el análisis guarda la suma sin mostrarla. */}
+                                            {(muestra.tipos_muestra ?? []).length === 0 && (
+                                                <div>
+                                                    <InputLabel value="Cantidad" />
+                                                    <TextInput
+                                                        type="number"
+                                                        min="1"
+                                                        value={muestra.cantidad}
+                                                        onChange={(e) => updateMuestra(index, 'cantidad', e.target.value)}
+                                                        className="mt-1 block w-full"
+                                                    />
+                                                    {errors[`muestras.${index}.cantidad`] && (
+                                                        <p className="mt-1 text-sm text-red-600">{errors[`muestras.${index}.cantidad`]}</p>
+                                                    )}
+                                                </div>
+                                            )}
                                         </div>
 
                                         {/* Notas */}

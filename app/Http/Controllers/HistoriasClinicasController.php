@@ -666,7 +666,10 @@ class HistoriasClinicasController extends Controller
             'muestras.*.servicio_id' => ['required', 'integer', 'exists:servicios,id'],
             'muestras.*.cantidad' => ['required', 'integer', 'min:1'],
             'muestras.*.tipos_muestra' => ['nullable', 'array'],
-            'muestras.*.tipos_muestra.*.id' => ['required', 'integer', 'distinct', 'exists:tipo_muestras,id'],
+            // La regla `distinct` compararía contra los tipos de todos los
+            // análisis; la repetición se revisa por análisis en
+            // validarTiposMuestraDelServicio().
+            'muestras.*.tipos_muestra.*.id' => ['required', 'integer', 'exists:tipo_muestras,id'],
             'muestras.*.tipos_muestra.*.cantidad' => ['required', 'integer', 'min:1'],
             'muestras.*.notas' => ['nullable', 'string', 'max:1000'],
             'respuestas' => ['nullable', 'array'],
@@ -683,7 +686,8 @@ class HistoriasClinicasController extends Controller
 
     /**
      * Los tipos de muestra de cada análisis tienen que ser de los que se
-     * eligieron para ese servicio en el catálogo de análisis.
+     * eligieron para ese servicio en el catálogo de análisis, y no pueden
+     * repetirse dentro del mismo análisis (en análisis distintos sí).
      *
      * @param  list<array<string, mixed>>  $muestras
      */
@@ -697,10 +701,15 @@ class HistoriasClinicasController extends Controller
 
         $errores = [];
         foreach ($muestras as $i => $muestra) {
+            $vistos = [];
             foreach ($muestra['tipos_muestra'] ?? [] as $j => $tipo) {
-                if (! in_array((int) $tipo['id'], $permitidos->get($muestra['servicio_id'], []), false)) {
+                $id = (int) $tipo['id'];
+                if (! in_array($id, $permitidos->get($muestra['servicio_id'], []), false)) {
                     $errores["muestras.{$i}.tipos_muestra.{$j}.id"] = 'El tipo de muestra no corresponde al análisis seleccionado.';
+                } elseif (in_array($id, $vistos, true)) {
+                    $errores["muestras.{$i}.tipos_muestra.{$j}.id"] = 'Este tipo de muestra ya está en el análisis.';
                 }
+                $vistos[] = $id;
             }
         }
 

@@ -305,8 +305,9 @@ class DiagnosticoCapturaTest extends TestCase
         $this->actingAs($otro)->get(route('diagnosticos.edit', $muestra))->assertOk();
     }
 
-    public function test_si_se_capturan_aretes_debe_haber_uno_por_muestra(): void
+    public function test_en_brucelosis_si_se_capturan_aretes_debe_haber_uno_por_muestra(): void
     {
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Brucella]);
         $muestra = $this->analisis();
         $user = $this->analista();
         $fila = fn (string $aretes) => $this->datos([
@@ -322,6 +323,18 @@ class DiagnosticoCapturaTest extends TestCase
         // Sin aretes no se exige nada.
         $this->actingAs($user)->put(route('diagnosticos.guardar', $muestra), $fila(''))
             ->assertSessionHasNoErrors();
+    }
+
+    public function test_fuera_de_brucelosis_los_identificadores_son_texto_libre(): void
+    {
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Pcr]);
+        $muestra = $this->analisis();
+
+        $this->actingAs($this->analista())->put(route('diagnosticos.guardar', $muestra), $this->datos([
+            'muestras' => [['cantidad' => 3, 'identificacion' => 'SUERO', 'resultado' => 'negativo', 'aretes' => 'Lote 12 granja norte']],
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertSame('Lote 12 granja norte', $muestra->fresh()->diagnostico->muestras->first()->aretes);
     }
 
     public function test_los_aretes_admiten_hasta_15000_caracteres(): void

@@ -147,6 +147,7 @@ class DiagnosticosController extends Controller
             // componente de la misma clave en Pages/Diagnosticos/Bloques.
             'perfil' => [
                 'clave' => $perfil->value,
+                'cuentaIdentificadores' => $perfil->cuentaIdentificadores(),
                 'bloques' => array_map(fn (Bloque $bloque) => [
                     'clave' => $bloque->clave(),
                     'props' => (object) $bloque->props($muestra, $diagnostico),
@@ -310,8 +311,9 @@ class DiagnosticosController extends Controller
             ]);
         }
 
-        // Si se capturan aretes, tiene que haber uno por muestra de la fila.
-        $erroresAretes = collect($validated['muestras'])
+        // En Brucelosis, si se capturan aretes, tiene que haber uno por
+        // muestra de la fila; en las demás áreas son texto libre.
+        $erroresAretes = collect($perfil->cuentaIdentificadores() ? $validated['muestras'] : [])
             ->map(fn ($m, $i) => [$i, count($this->aretes($m['aretes'] ?? null)), (int) $m['cantidad']])
             ->filter(fn ($fila) => $fila[1] > 0 && $fila[1] !== $fila[2])
             ->mapWithKeys(fn ($fila) => [
