@@ -233,11 +233,14 @@ class ServiciosTest extends TestCase
 
         foreach (['metodo' => 'metodos', 'categoria' => 'categorias', 'tipo-muestra' => 'tipo_muestras',
             'area' => 'areas', 'analista' => 'analistas', 'norma' => 'normas'] as $catalogo => $tabla) {
+            // Todo se guarda en mayúsculas salvo las normas, que conservan su escritura.
+            $esperado = $catalogo === 'norma' ? 'nuevo norma' : mb_strtoupper('nuevo '.$catalogo);
+
             $this->postJson(route('servicios.store-catalogo', $catalogo), ['nombre' => 'nuevo '.$catalogo])
                 ->assertCreated()
-                ->assertJsonPath('nombre', mb_strtoupper('nuevo '.$catalogo));
+                ->assertJsonPath('nombre', $esperado);
 
-            $this->assertDatabaseHas($tabla, ['nombre' => mb_strtoupper('nuevo '.$catalogo)]);
+            $this->assertDatabaseHas($tabla, ['nombre' => $esperado]);
         }
 
         $this->postJson(route('servicios.store-catalogo', 'categoria'), ['nombre' => 'Nuevo categoria'])
@@ -305,14 +308,53 @@ class ServiciosTest extends TestCase
         }
     }
 
-    public function test_solo_metodo_categoria_area_y_analista_se_modifican_o_eliminan(): void
+    public function test_las_normas_se_modifican_pero_no_se_eliminan_desde_el_formulario(): void
     {
         $norma = Norma::create(['nombre' => 'N1']);
+        $tipo = TipoMuestra::create(['nombre' => 'AGUA']);
 
         $this->actingAs($this->admin());
 
         $this->deleteJson(route('servicios.destroy-catalogo', ['norma', $norma->id]))->assertNotFound();
-        $this->patchJson(route('servicios.update-catalogo', ['norma', $norma->id]), ['nombre' => 'X'])->assertNotFound();
+        $this->patchJson(route('servicios.update-catalogo', ['norma', $norma->id]), ['nombre' => 'X'])->assertOk();
+        $this->patchJson(route('servicios.update-catalogo', ['tipo-muestra', $tipo->id]), ['nombre' => 'X'])->assertNotFound();
+    }
+
+    public function test_la_norma_guarda_una_descripcion_larga(): void
+    {
+        $descripcion = 'LABORATORIO ACREDITADO POR ema, PARA EL ENSAYO DE BACTERIOLOGIA TB '
+            .trim(str_repeat('N°DE ACREDITACION SA-053-005/11. ', 20));
+
+        $this->actingAs($this->admin());
+
+        // El nombre de la norma conserva su escritura (no se pasa a mayúsculas).
+        $id = $this->postJson(route('servicios.store-catalogo', 'norma'), ['nombre' => 'ema BACTER TB', 'descripcion' => $descripcion])
+            ->assertCreated()
+            ->assertJsonPath('nombre', 'ema BACTER TB')
+            ->assertJsonPath('descripcion', $descripcion)
+            ->json('id');
+
+        $this->patchJson(route('servicios.update-catalogo', ['norma', $id]), ['nombre' => 'ema BACTER TB', 'descripcion' => 'Texto nuevo'])
+            ->assertOk()
+            ->assertJsonPath('descripcion', 'Texto nuevo');
+        $this->assertSame('Texto nuevo', Norma::find($id)->descripcion);
+
+        $this->patchJson(route('servicios.update-catalogo', ['norma', $id]), ['nombre' => 'ema BACTER TB', 'descripcion' => str_repeat('x', 2001)])
+            ->assertJsonValidationErrors('descripcion');
+
+        // Otros catálogos no tienen descripción: se ignora.
+        $this->postJson(route('servicios.store-catalogo', 'categoria'), ['nombre' => 'GENERAL', 'descripcion' => 'X'])
+            ->assertCreated()
+            ->assertJsonMissingPath('descripcion');
+    }
+
+    public function test_el_formulario_recibe_la_descripcion_de_las_normas(): void
+    {
+        Norma::create(['nombre' => 'EMA', 'descripcion' => 'Leyenda de acreditación']);
+
+        $this->actingAs($this->admin())
+            ->get(route('servicios.create'))
+            ->assertInertia(fn ($page) => $page->where('normas.0.descripcion', 'Leyenda de acreditación'));
     }
 
     public function test_modificar_y_eliminar_catalogos_requiere_permiso(): void
