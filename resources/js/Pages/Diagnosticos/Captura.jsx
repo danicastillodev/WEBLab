@@ -5,6 +5,7 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { listaAretes } from './_aretes';
 import { BLOQUES } from './Bloques';
+import { desgloseMuestras } from './_muestras';
 import { EstadoAnalisis } from './_estados';
 
 const ETIQUETAS_RESULTADO = { negativo: 'Negativo', positivo: 'Positivo', sospechoso: 'Sospechoso' };
@@ -108,6 +109,7 @@ export default function Captura({ analisis, diagnostico, perfil, resultados, res
     const { flash } = usePage().props;
     const historia = analisis.historia_clinica;
     const tipoMuestra = analisis.tipo_muestra?.nombre ?? '';
+    const desglose = desgloseMuestras(analisis);
     const editable = permisos.guardar || permisos.emitir;
 
     const { data, setData, post, transform, processing, errors, isDirty } = useForm({
@@ -241,12 +243,17 @@ export default function Captura({ analisis, diagnostico, perfil, resultados, res
                                         <th className={th}>Notas</th>
                                     </tr>
                                 </thead>
-                                <tbody>
-                                    <tr>
-                                        <td className="px-3 py-2 text-sm">{analisis.cantidad}</td>
-                                        <td className="px-3 py-2 text-sm">{tipoMuestra || '—'}</td>
-                                        <td className="px-3 py-2 text-sm text-gray-500">{analisis.notas || '—'}</td>
-                                    </tr>
+                                <tbody className="divide-y divide-gray-100">
+                                    {/* Un renglón por tipo de muestra; las notas son del análisis. */}
+                                    {desglose.map((d, i) => (
+                                        <tr key={i}>
+                                            <td className="px-3 py-2 text-sm">{d.cantidad}</td>
+                                            <td className="px-3 py-2 text-sm">{d.tipo || '—'}</td>
+                                            {i === 0 && (
+                                                <td rowSpan={desglose.length} className="px-3 py-2 align-top text-sm text-gray-500">{analisis.notas || '—'}</td>
+                                            )}
+                                        </tr>
+                                    ))}
                                 </tbody>
                             </table>
                         </div>

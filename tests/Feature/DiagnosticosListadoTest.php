@@ -13,6 +13,7 @@ use App\Models\Municipio;
 use App\Models\Propietario;
 use App\Models\Raza;
 use App\Models\Servicio;
+use App\Models\TipoMuestra;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -200,5 +201,29 @@ class DiagnosticosListadoTest extends TestCase
 
         // Una fecha mal formada se ignora en vez de romper la consulta.
         $this->assertCount(3, $this->idsListados($user, ['fecha_desde' => 'ayer']));
+    }
+
+    public function test_un_analisis_con_varios_tipos_es_un_solo_registro_con_su_desglose(): void
+    {
+        $area = Area::create(['nombre' => 'Bacteriología']);
+        $muestra = $this->analisis($area);
+        $suero = TipoMuestra::firstOrCreate(['nombre' => 'SUERO SANGUINEO']);
+        $heces = TipoMuestra::firstOrCreate(['nombre' => 'HECES']);
+        $muestra->update(['cantidad' => 5, 'tipo_muestra_id' => $suero->id]);
+        $muestra->tiposMuestra()->attach([
+            $suero->id => ['orden' => 0, 'cantidad' => 3],
+            $heces->id => ['orden' => 1, 'cantidad' => 2],
+        ]);
+
+        $fila = $this->actingAs($this->usuarioConAreas($area))
+            ->get(route('diagnosticos.index'))
+            ->assertOk()
+            ->viewData('page')['props']['analisis']['data'];
+
+        $this->assertCount(1, $fila);
+        $this->assertSame(
+            [['SUERO SANGUINEO', 3], ['HECES', 2]],
+            array_map(fn ($t) => [$t['nombre'], $t['pivot']['cantidad']], $fila[0]['tipos_muestra']),
+        );
     }
 }

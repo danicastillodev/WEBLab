@@ -184,12 +184,6 @@ export default function Create({ propietarios: initPropietarios, direcciones: in
         respuestas:      {},
     });
 
-    // El médico de muestra es obligatorio si se solicita un PCR de influenza aviar.
-    const requiereMedicoMuestra = data.muestras.some((m) => {
-        const descripcion = (servicios.find((s) => String(s.id) === String(m.servicio_id))?.descripcion ?? '').toUpperCase();
-        return descripcion.includes('INFLUENZA AVIAR') && descripcion.includes('PCR');
-    });
-
     const direccionesPropietario = direcciones.filter(
         (d) => String(d.propietario_id) === String(data.propietario_id),
     );
@@ -1434,7 +1428,7 @@ export default function Create({ propietarios: initPropietarios, direcciones: in
 
                             {/* Médico de muestra */}
                             <div>
-                                <InputLabel htmlFor="medico_muestra" value="Médico de muestra" required={requiereMedicoMuestra} />
+                                <InputLabel htmlFor="medico_muestra" value="Médico de muestra" />
                                 <TextInput
                                     id="medico_muestra"
                                     value={data.medico_muestra}

@@ -99,15 +99,15 @@ class HistoriaClinicaTipoMuestraTest extends TestCase
         $this->assertDatabaseHas('muestras', ['servicio_id' => $servicio->id, 'tipo_muestra_id' => $suero->id]);
     }
 
-    public function test_un_pcr_de_influenza_aviar_requiere_medico_de_muestra(): void
+    public function test_el_medico_de_muestra_es_opcional_aun_en_un_pcr_de_influenza_aviar(): void
     {
         $servicio = Servicio::create(['clave' => 'PCR10', 'descripcion' => 'INFLUENZA AVIAR PCR', 'activo' => true]);
         $datos = $this->datosHistoria(['servicio_id' => $servicio->id]);
 
         $this->actingAs($this->admin())
             ->post(route('historias-clinicas.store'), $datos)
-            ->assertSessionHasErrors('medico_muestra');
-        $this->assertDatabaseCount('historias_clinicas', 0);
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('historias_clinicas', ['medico_muestra' => null]);
 
         $this->actingAs($this->admin())
             ->post(route('historias-clinicas.store'), [...$datos, 'medico_muestra' => 'MVZ Juan López'])

@@ -5,6 +5,7 @@ import { Head, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { formatFechaHora } from '@/utils/fechas';
 import { ESTADOS_ANALISIS, EstadoAnalisis } from './_estados';
+import { desgloseMuestras } from './_muestras';
 
 const soloFecha = (valor) => formatFechaHora(valor?.slice(0, 10));
 
@@ -176,7 +177,11 @@ export default function Index({ analisis, filtros, tieneAreas, servicios }) {
                                             <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">{soloFecha(historia?.fecha_recepcion)}</td>
                                             <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">{soloFecha(diagnostico?.fecha_realizacion)}</td>
                                             <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">{soloFecha(diagnostico?.fecha_emision)}</td>
-                                            <td className="px-6 py-4 text-sm text-gray-500">{m.cantidad}</td>
+                                            <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">
+                                                {desgloseMuestras(m).map((d, i) => (
+                                                    <div key={i}>{[d.cantidad, d.tipo].filter(Boolean).join(' ')}</div>
+                                                ))}
+                                            </td>
                                             <td className="max-w-xs truncate px-6 py-4 text-sm text-gray-900" title={m.servicio?.descripcion}>
                                                 {m.servicio?.descripcion ?? '—'}
                                             </td>
