@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\BuscaEnCatalogo;
 use App\Models\Especie;
 use App\Models\Producto;
 use App\Models\Prueba;
@@ -12,10 +13,20 @@ use Inertia\Response;
 
 class PruebasController extends Controller
 {
-    public function index(): Response
+    use BuscaEnCatalogo;
+
+    public function index(Request $request): Response
     {
+        $filtros = $request->only(['buscar']);
+
+        $pruebas = $this->aplicarBusqueda(Prueba::with(['especie', 'producto']), $filtros['buscar'] ?? null, ['nombre', 'especie.nombre', 'producto.nombre'])
+            ->orderBy('nombre')
+            ->paginate(15)
+            ->withQueryString();
+
         return Inertia::render('Catalogos/Pruebas/Index', [
-            'pruebas' => Prueba::with(['especie', 'producto'])->orderBy('nombre')->paginate(15),
+            'pruebas' => $pruebas,
+            'filtros' => $filtros,
         ]);
     }
 

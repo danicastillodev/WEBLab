@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\BuscaEnCatalogo;
 use App\Models\PlantillaResultado;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -11,10 +12,20 @@ use Inertia\Response;
 
 class PlantillasResultadoController extends Controller
 {
-    public function index(): Response
+    use BuscaEnCatalogo;
+
+    public function index(Request $request): Response
     {
+        $filtros = $request->only(['buscar']);
+
+        $plantillas = $this->aplicarBusqueda(PlantillaResultado::query(), $filtros['buscar'] ?? null, ['nombre', 'muestra_singular', 'muestra_plural'])
+            ->orderBy('nombre')
+            ->paginate(15)
+            ->withQueryString();
+
         return Inertia::render('Catalogos/PlantillasResultado/Index', [
-            'plantillas' => PlantillaResultado::orderBy('nombre')->paginate(15),
+            'plantillas' => $plantillas,
+            'filtros' => $filtros,
         ]);
     }
 

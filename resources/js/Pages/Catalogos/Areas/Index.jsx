@@ -1,3 +1,4 @@
+import BuscadorCatalogo from '@/Components/BuscadorCatalogo';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
@@ -6,6 +7,7 @@ export default function Index({ areas, usuarios }) {
     const { flash } = usePage().props;
     const [areaSeleccionada, setAreaSeleccionada] = useState(null);
     const [usuarioAAgregar, setUsuarioAAgregar] = useState('');
+    const [busqueda, setBusqueda] = useState('');
 
     function handleDelete(area) {
         if (confirm(`¿Eliminar el área "${area.nombre}"?`)) {
@@ -33,6 +35,15 @@ export default function Index({ areas, usuarios }) {
             { preserveScroll: true },
         );
     }
+
+    // Todas las áreas llegan de una vez; se filtran por nombre o por el
+    // nombre de alguno de sus usuarios.
+    const normalizar = (t) => (t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const palabras = normalizar(busqueda).split(/\s+/).filter(Boolean);
+    const areasFiltradas = areas.filter((area) => {
+        const texto = normalizar([area.nombre, ...area.users.map((u) => u.name)].join(' '));
+        return palabras.every((p) => texto.includes(p));
+    });
 
     const areaActual = areas.find((a) => a.id === areaSeleccionada);
     const miembros = areaActual?.users ?? [];
@@ -67,19 +78,21 @@ export default function Index({ areas, usuarios }) {
                         </div>
                     )}
 
+                    <BuscadorCatalogo onBuscar={setBusqueda} placeholder="Nombre del área o de un usuario" />
+
                     <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                         {/* Left: list of areas */}
                         <div className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
                             <div className="border-b border-gray-200 px-6 py-3">
                                 <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider">Áreas</h3>
                             </div>
-                            {areas.length === 0 ? (
+                            {areasFiltradas.length === 0 ? (
                                 <p className="px-6 py-4 text-center text-sm text-gray-500">
-                                    Aún no hay áreas.
+                                    {busqueda.trim() ? 'Ninguna área coincide con la búsqueda.' : 'Aún no hay áreas.'}
                                 </p>
                             ) : (
                                 <ul className="divide-y divide-gray-200">
-                                    {areas.map((area) => (
+                                    {areasFiltradas.map((area) => (
                                         <li
                                             key={area.id}
                                             onClick={() => setAreaSeleccionada(area.id)}

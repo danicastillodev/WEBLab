@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\BuscaEnCatalogo;
 use App\Models\Estado;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -10,10 +11,20 @@ use Inertia\Response;
 
 class EstadosController extends Controller
 {
-    public function index(): Response
+    use BuscaEnCatalogo;
+
+    public function index(Request $request): Response
     {
+        $filtros = $request->only(['buscar']);
+
+        $estados = $this->aplicarBusqueda(Estado::query(), $filtros['buscar'] ?? null, ['nombre', 'clave'])
+            ->orderBy('nombre')
+            ->paginate(15)
+            ->withQueryString();
+
         return Inertia::render('Catalogos/Estados/Index', [
-            'estados' => Estado::orderBy('nombre')->paginate(15),
+            'estados' => $estados,
+            'filtros' => $filtros,
         ]);
     }
 

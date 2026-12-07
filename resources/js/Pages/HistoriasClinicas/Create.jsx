@@ -53,7 +53,7 @@ function datosDeHistoria(historia) {
 function formatDireccion(dir) {
     const lugar = [dir.municipio?.nombre, dir.estado?.nombre].filter(Boolean).join(', ');
 
-    return [`${dir.calle} ${dir.numero_exterior}`, dir.colonia, lugar].filter(Boolean).join(', ');
+    return [[dir.calle, dir.numero_exterior].filter(Boolean).join(' '), dir.colonia, lugar].filter(Boolean).join(', ');
 }
 
 function formatExplotacion(explotacion, estados) {
@@ -136,7 +136,7 @@ export default function Create({ propietarios: initPropietarios, direcciones: in
     const opcionesPropietario = useMemo(
         () => propietarios.map((p) => ({
             value: p.id,
-            label: `${p.nombre} ${p.apellidos}${p.curp ? ` - ${p.curp}` : ''}`,
+            label: `${[p.nombre, p.apellidos].filter(Boolean).join(' ')}${p.curp ? ` - ${p.curp}` : ''}`,
         })),
         [propietarios],
     );
@@ -233,7 +233,7 @@ export default function Create({ propietarios: initPropietarios, direcciones: in
     function openPropModal(propietario = null) {
         setPropEditId(propietario?.id ?? null);
         setPropForm(propietario
-            ? { nombre: propietario.nombre, apellidos: propietario.apellidos, curp: propietario.curp ?? '', rfc: propietario.rfc ?? '', telefono: propietario.telefono ?? '' }
+            ? { nombre: propietario.nombre, apellidos: propietario.apellidos ?? '', curp: propietario.curp ?? '', rfc: propietario.rfc ?? '', telefono: propietario.telefono ?? '' }
             : { nombre: '', apellidos: '', curp: '', rfc: '', telefono: '' });
         setPropErrors({});
         setShowPropModal(true);
@@ -249,7 +249,7 @@ export default function Create({ propietarios: initPropietarios, direcciones: in
                 setPropietarios((prev) => reemplazar(prev, editado));
             } else {
                 const { data: nuevo } = await axios.post(route('historias-clinicas.store-propietario'), propForm);
-                setPropietarios((prev) => [...prev, nuevo].sort((a, b) => a.apellidos.localeCompare(b.apellidos)));
+                setPropietarios((prev) => [...prev, nuevo].sort((a, b) => (a.apellidos ?? '').localeCompare(b.apellidos ?? '')));
                 setData((prev) => ({ ...prev, propietario_id: String(nuevo.id), direccion_id: '' }));
             }
             setShowPropModal(false);
@@ -264,7 +264,7 @@ export default function Create({ propietarios: initPropietarios, direcciones: in
         eliminarRegistro(
             'historias-clinicas.destroy-propietario',
             data.propietario_id,
-            `¿Eliminar al propietario "${propietarioSel?.nombre} ${propietarioSel?.apellidos}"? Esta acción no se puede deshacer.`,
+            `¿Eliminar al propietario "${[propietarioSel?.nombre, propietarioSel?.apellidos].filter(Boolean).join(' ')}"? Esta acción no se puede deshacer.`,
             () => {
                 const id = Number(data.propietario_id);
                 setPropietarios((prev) => quitar(prev, id));

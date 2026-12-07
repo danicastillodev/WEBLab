@@ -24,14 +24,14 @@ export default function Edit({ propietario, estados, municipios }) {
     };
     const { data, setData, patch, processing, errors } = useForm({
         nombre: propietario.nombre,
-        apellidos: propietario.apellidos,
+        apellidos: propietario.apellidos ?? '',
         curp: propietario.curp ?? '',
         rfc: propietario.rfc ?? '',
         telefono: propietario.telefono ?? '',
         direcciones: propietario.direcciones.map((d) => ({
             id: d.id,
             calle: d.calle,
-            numero_exterior: d.numero_exterior,
+            numero_exterior: d.numero_exterior ?? '',
             numero_interior: d.numero_interior ?? '',
             colonia: d.colonia ?? '',
             estado_id: String(d.estado_id),

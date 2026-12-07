@@ -1,7 +1,8 @@
+import BuscadorCatalogo from '@/Components/BuscadorCatalogo';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 
-export default function Index({ metodos }) {
+export default function Index({ metodos, filtros = {} }) {
     const { flash } = usePage().props;
 
     function handleDelete(metodo) {
@@ -34,6 +35,12 @@ export default function Index({ metodos }) {
                         </div>
                     )}
 
+                    <BuscadorCatalogo
+                        ruta="metodos.index"
+                        valorInicial={filtros.buscar}
+                        placeholder="Nombre del método"
+                    />
+
                     <div className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
                         <table className="min-w-full divide-y divide-gray-200">
                             <thead className="bg-gray-50">
@@ -46,7 +53,7 @@ export default function Index({ metodos }) {
                                 {metodos.data.length === 0 && (
                                     <tr>
                                         <td colSpan={2} className="px-6 py-4 text-center text-sm text-gray-500">
-                                            Aún no hay métodos registrados.
+                                            {filtros.buscar ? 'Ningún método coincide con la búsqueda.' : 'Aún no hay métodos registrados.'}
                                         </td>
                                     </tr>
                                 )}

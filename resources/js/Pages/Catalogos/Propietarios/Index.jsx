@@ -18,7 +18,7 @@ export default function Index({ propietarios, filtros }) {
     }
 
     function handleDelete(propietario) {
-        if (confirm(`¿Eliminar a "${propietario.nombre} ${propietario.apellidos}"?`)) {
+        if (confirm(`¿Eliminar a "${[propietario.nombre, propietario.apellidos].filter(Boolean).join(' ')}"?`)) {
             router.delete(route('propietarios.destroy', propietario.id));
         }
     }
@@ -101,7 +101,7 @@ export default function Index({ propietarios, filtros }) {
                                 {propietarios.data.map((propietario) => (
                                     <tr key={propietario.id}>
                                         <td className="px-6 py-4 text-sm font-medium text-gray-900">
-                                            {propietario.apellidos}, {propietario.nombre}
+                                            {[propietario.apellidos, propietario.nombre].filter(Boolean).join(', ')}
                                         </td>
                                         <td className="px-6 py-4 text-sm text-gray-500">{propietario.telefono ?? '—'}</td>
                                         <td className="px-6 py-4 font-mono text-sm text-gray-500">{propietario.curp ?? '—'}</td>

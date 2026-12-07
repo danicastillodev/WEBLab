@@ -29,6 +29,11 @@ class NotaPagoConcepto extends Model
         return $this->belongsTo(NotaPago::class);
     }
 
+    public function muestra(): BelongsTo
+    {
+        return $this->belongsTo(Muestra::class);
+    }
+
     public function producto(): BelongsTo
     {
         return $this->belongsTo(Producto::class);

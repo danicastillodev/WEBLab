@@ -290,7 +290,7 @@ export default function Index({ historias, filtros, porDefecto = false, especies
                                             {historia.numero_caso ?? '—'}
                                         </td>
                                         <td className="px-6 py-4 text-sm font-medium text-gray-900">
-                                            {historia.propietario?.nombre} {historia.propietario?.apellidos}
+                                            {[historia.propietario?.nombre, historia.propietario?.apellidos].filter(Boolean).join(' ')}
                                         </td>
                                         <td className="px-6 py-4 text-sm text-gray-500">{formatFechaHora(historia.fecha_recepcion)}</td>
                                         <td className="px-6 py-4 text-sm"><EstadoBadge estado={historia.estado} /></td>

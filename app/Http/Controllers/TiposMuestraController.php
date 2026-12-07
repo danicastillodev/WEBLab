@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\BuscaEnCatalogo;
 use App\Models\TipoMuestra;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,10 +17,20 @@ use Inertia\Response;
  */
 class TiposMuestraController extends Controller
 {
-    public function index(): Response
+    use BuscaEnCatalogo;
+
+    public function index(Request $request): Response
     {
+        $filtros = $request->only(['buscar']);
+
+        $tiposMuestra = $this->aplicarBusqueda(TipoMuestra::general(), $filtros['buscar'] ?? null, ['nombre'])
+            ->orderBy('nombre')
+            ->paginate(15)
+            ->withQueryString();
+
         return Inertia::render('Catalogos/TiposMuestra/Index', [
-            'tiposMuestra' => TipoMuestra::general()->orderBy('nombre')->paginate(15),
+            'tiposMuestra' => $tiposMuestra,
+            'filtros' => $filtros,
         ]);
     }
 

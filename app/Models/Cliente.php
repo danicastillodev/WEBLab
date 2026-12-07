@@ -39,4 +39,9 @@ class Cliente extends Model
     {
         return $this->hasMany(NotaPago::class);
     }
+
+    public function notasAbono(): HasMany
+    {
+        return $this->hasMany(NotaAbono::class);
+    }
 }

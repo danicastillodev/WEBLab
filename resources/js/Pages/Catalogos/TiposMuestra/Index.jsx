@@ -1,7 +1,8 @@
+import BuscadorCatalogo from '@/Components/BuscadorCatalogo';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 
-export default function Index({ tiposMuestra }) {
+export default function Index({ tiposMuestra, filtros = {} }) {
     const { flash } = usePage().props;
 
     function handleDelete(tipo) {
@@ -34,6 +35,12 @@ export default function Index({ tiposMuestra }) {
                         </div>
                     )}
 
+                    <BuscadorCatalogo
+                        ruta="tipos-muestra.index"
+                        valorInicial={filtros.buscar}
+                        placeholder="Nombre del tipo de muestra"
+                    />
+
                     <div className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
                         <table className="min-w-full divide-y divide-gray-200">
                             <thead className="bg-gray-50">
@@ -46,7 +53,7 @@ export default function Index({ tiposMuestra }) {
                                 {tiposMuestra.data.length === 0 && (
                                     <tr>
                                         <td colSpan={2} className="px-6 py-4 text-center text-sm text-gray-500">
-                                            Aún no hay tipos de muestra registrados.
+                                            {filtros.buscar ? 'Ningún tipo de muestra coincide con la búsqueda.' : 'Aún no hay tipos de muestra registrados.'}
                                         </td>
                                     </tr>
                                 )}

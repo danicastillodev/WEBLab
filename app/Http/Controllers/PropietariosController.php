@@ -131,14 +131,14 @@ class PropietariosController extends Controller
 
         return [
             'nombre' => ['required', 'string', 'max:150'],
-            'apellidos' => ['required', 'string', 'max:150'],
+            'apellidos' => ['nullable', 'string', 'max:150'],
             'curp' => ['nullable', 'string', 'size:18', Rule::unique('propietarios', 'curp')->ignore($propietario?->id)],
             'rfc' => ['nullable', 'string', 'min:12', 'max:13', Rule::unique('propietarios', 'rfc')->ignore($propietario?->id)],
             'telefono' => ['nullable', 'digits:10'],
             'direcciones' => ['nullable', 'array'],
             'direcciones.*.id' => $propia('direcciones'),
             'direcciones.*.calle' => ['required', 'string', 'max:200'],
-            'direcciones.*.numero_exterior' => ['required', 'string', 'max:20'],
+            'direcciones.*.numero_exterior' => ['nullable', 'string', 'max:20'],
             'direcciones.*.numero_interior' => ['nullable', 'string', 'max:20'],
             'direcciones.*.colonia' => ['nullable', 'string', 'max:150'],
             'direcciones.*.estado_id' => ['required', 'integer', 'exists:estados,id'],
@@ -173,7 +173,7 @@ class PropietariosController extends Controller
     {
         return [
             'nombre' => $validated['nombre'],
-            'apellidos' => $validated['apellidos'],
+            'apellidos' => $validated['apellidos'] ?? null,
             'curp' => isset($validated['curp']) ? strtoupper($validated['curp']) : null,
             'rfc' => isset($validated['rfc']) ? strtoupper($validated['rfc']) : null,
             'telefono' => $validated['telefono'] ?? null,

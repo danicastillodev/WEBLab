@@ -1,7 +1,8 @@
+import BuscadorCatalogo from '@/Components/BuscadorCatalogo';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 
-export default function Index({ plantillas }) {
+export default function Index({ plantillas, filtros = {} }) {
     const { flash } = usePage().props;
 
     function handleDelete(plantilla) {
@@ -34,6 +35,12 @@ export default function Index({ plantillas }) {
                         </div>
                     )}
 
+                    <BuscadorCatalogo
+                        ruta="plantillas-resultado.index"
+                        valorInicial={filtros.buscar}
+                        placeholder="Nombre o muestra de la plantilla"
+                    />
+
                     <div className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
                         <table className="min-w-full divide-y divide-gray-200">
                             <thead className="bg-gray-50">
@@ -47,7 +54,7 @@ export default function Index({ plantillas }) {
                                 {plantillas.data.length === 0 && (
                                     <tr>
                                         <td colSpan={3} className="px-6 py-4 text-center text-sm text-gray-500">
-                                            Aún no hay plantillas registradas.
+                                            {filtros.buscar ? 'Ninguna plantilla coincide con la búsqueda.' : 'Aún no hay plantillas registradas.'}
                                         </td>
                                     </tr>
                                 )}

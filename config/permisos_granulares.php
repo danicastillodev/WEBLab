@@ -73,7 +73,7 @@ return [
                 'reportes.notificacion_b_agonistas' => 'Acceso Reporte Notificación de Res. de B-Agonistas',
                 'reportes.global' => 'Acceso Reporte Global',
                 'reportes.estado_cuenta_cliente' => 'Acceso Reporte de Estado de cuenta por cliente',
-                'reportes.estados_movimientos_facturacion' => 'Acceso Reporte de Estados Movimientos de notas de pago',
+                'reportes.estados_movimientos_facturacion' => 'Acceso Reporte de Movimientos de notas de pago',
                 'reportes.volumen_trabajo' => 'Acceso Reporte de volumen de trabajo',
                 'reportes.muestras_casos_no_facturados' => 'Acceso Reporte Muestras / Casos sin nota de pago',
             ],
