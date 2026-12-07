@@ -154,7 +154,6 @@ class DiagnosticosController extends Controller
                 ], $perfil->bloques()),
             ],
             'resultados' => Diagnostico::RESULTADOS,
-            'resultadoSugerido' => $this->resultadoSugerido($muestra),
             'maximoResultado' => Diagnostico::MAXIMO_RESULTADO,
             'permisos' => [
                 'guardar' => $this->puedeGuardar($user, $diagnostico),
@@ -253,27 +252,6 @@ class DiagnosticosController extends Controller
         abort_unless($registro && Storage::disk(InformacionAdicional::DISCO)->exists($registro['ruta']), 404);
 
         return Storage::disk(InformacionAdicional::DISCO)->download($registro['ruta'], $registro['nombre']);
-    }
-
-    /**
-     * Texto con el que arranca el resultado de un diagnóstico sin resultado
-     * guardado. Sólo los PCR de influenza aviar lo traen:
-     * "{CANTIDAD} {TIPO DE MUESTRA} PARA EL DIAGNÓSTICO DE {ANÁLISIS} MEDIANTE RT-PCR
-     * EN TIEMPO REAL". Del análisis se quita el "PCR" final para no repetirlo.
-     */
-    private function resultadoSugerido(Muestra $muestra): ?string
-    {
-        if (! $muestra->servicio?->esInfluenzaAviarPcr()) {
-            return null;
-        }
-
-        $analisis = mb_strtoupper(trim((string) $muestra->servicio->descripcion));
-
-        $analisis = trim(preg_replace('/\s*(RT-)?PCR$/u', '', $analisis));
-        $tipo = mb_strtoupper(trim((string) $muestra->tipoMuestra?->nombre));
-        $texto = trim("{$muestra->cantidad} {$tipo} PARA EL DIAGNÓSTICO DE {$analisis} MEDIANTE RT-PCR EN TIEMPO REAL");
-
-        return '<p>'.e(preg_replace('/\s+/u', ' ', $texto)).'</p>';
     }
 
     /** El perfil de captura del área del análisis; sin área, el general. */

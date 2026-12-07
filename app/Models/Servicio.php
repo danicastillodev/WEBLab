@@ -35,7 +35,7 @@ class Servicio extends Model
         'independiente' => 'boolean',
     ];
 
-    /** Si es un PCR de influenza aviar: lleva médico de muestra y resultado sugerido. */
+    /** Si es un PCR de influenza aviar: su hoja de resultados lleva el QR de validación. */
     public function esInfluenzaAviarPcr(): bool
     {
         $descripcion = mb_strtoupper((string) $this->descripcion);

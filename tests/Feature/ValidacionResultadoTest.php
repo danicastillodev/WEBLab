@@ -66,12 +66,15 @@ class ValidacionResultadoTest extends TestCase
         ]);
     }
 
-    private function analisis(PerfilDiagnostico $perfil, string $estado = Diagnostico::ESTADO_EMITIDO): Muestra
-    {
+    private function analisis(
+        PerfilDiagnostico $perfil,
+        string $estado = Diagnostico::ESTADO_EMITIDO,
+        string $descripcion = 'Diagnóstico de influenza aviar mediante RT-PCR en tiempo real',
+    ): Muestra {
         $area = Area::create(['nombre' => 'Área '.$perfil->value.random_int(1, 9999), 'perfil_diagnostico' => $perfil]);
         $servicio = Servicio::create([
             'clave' => strtoupper(substr(md5(microtime()), 0, 8)), 'siglas' => 'IA',
-            'descripcion' => 'Diagnóstico de influenza aviar mediante RT-PCR en tiempo real',
+            'descripcion' => $descripcion,
             'activo' => true, 'area_id' => $area->id,
         ]);
         $muestra = $this->historia->muestras()->create(['servicio_id' => $servicio->id, 'cantidad' => 5]);
@@ -92,14 +95,21 @@ class ValidacionResultadoTest extends TestCase
             ->get(route('historias-clinicas.resultados', $this->historia));
     }
 
-    public function test_solo_las_areas_con_qr_llevan_folio_en_la_hoja(): void
+    public function test_solo_el_pcr_de_influenza_aviar_lleva_folio_en_la_hoja(): void
     {
         $pcr = $this->analisis(PerfilDiagnostico::Pcr);
-        $this->analisis(PerfilDiagnostico::General);
+        $otroPcr = $this->analisis(PerfilDiagnostico::Pcr, descripcion: 'INFLUENZA PORCINA PCR');
+        $this->analisis(PerfilDiagnostico::Virologia, descripcion: 'H5N2 INFLUENZA AVIAR/HI ACUERDO DOF 21/06/2011');
 
         $this->imprimir()->assertInertia(fn ($page) => $page
             ->where('analisis.0.url_validacion', fn ($url) => str_starts_with($url, config('services.validacion.url').'?folio='))
-            ->where('analisis.1.url_validacion', null));
+            ->where('analisis.1.url_validacion', null)
+            ->where('analisis.2.url_validacion', null)
+            ->where('analisis.0.es_influenza_aviar_pcr', true)
+            ->where('analisis.1.es_influenza_aviar_pcr', false)
+            ->where('analisis.2.es_influenza_aviar_pcr', false));
+
+        $this->assertNull($otroPcr->diagnostico->fresh()->folio_validacion);
 
         $folio = $pcr->diagnostico->fresh()->folio_validacion;
         $this->assertMatchesRegularExpression('/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/', $folio);

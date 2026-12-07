@@ -5,6 +5,7 @@ import BetaAgonistas from './BetaAgonistas';
 import CultivoMicobacterias from './CultivoMicobacterias';
 import Eliminacion from './Eliminacion';
 import GeneradorBrucella from './GeneradorBrucella';
+import GeneradorMuestras from './GeneradorMuestras';
 import Hallazgos from './Hallazgos';
 import InformacionAdicional from './InformacionAdicional';
 import Observaciones from './Observaciones';
@@ -35,6 +36,7 @@ export const BLOQUES = {
     cultivo_micobacterias: { componente: CultivoMicobacterias, ubicacion: 'despues_de_las_muestras' },
     eliminacion: { componente: Eliminacion, ubicacion: 'despues_de_las_muestras' },
     generador_brucella: { componente: GeneradorBrucella, ubicacion: 'antes_del_resultado' },
+    generador_muestras: { componente: GeneradorMuestras, ubicacion: 'antes_del_resultado' },
     plantilla_resultado: { componente: PlantillaResultado, ubicacion: 'antes_del_resultado' },
     observaciones: { componente: Observaciones, ubicacion: 'despues_del_resultado' },
     informacion_adicional: { componente: InformacionAdicional, ubicacion: 'despues_del_resultado' },
