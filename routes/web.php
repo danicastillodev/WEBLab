@@ -17,7 +17,6 @@ use App\Http\Controllers\NormasController;
 use App\Http\Controllers\NotasAbonoController;
 use App\Http\Controllers\NotasPagoController;
 use App\Http\Controllers\ParametrosOperacionController;
-use App\Http\Controllers\PlantillasResultadoController;
 use App\Http\Controllers\ProductosController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PropietariosController;
@@ -98,7 +97,6 @@ Route::middleware('auth')->group(function () {
     Route::resource('pruebas', PruebasController::class)->except(['show']);
     Route::resource('funcion-zootecnicas', FuncionZootecnicasController::class)->except(['show']);
     Route::resource('metodos', MetodosController::class)->except(['show']);
-    Route::resource('plantillas-resultado', PlantillasResultadoController::class)->except(['show']);
     Route::resource('tipos-muestra', TiposMuestraController::class)
         ->except(['show'])
         ->parameters(['tipos-muestra' => 'tipo_muestra']);
@@ -166,6 +164,7 @@ Route::middleware('auth')->group(function () {
             Route::put('analisis/{muestra}', 'guardar')->whereNumber('muestra')->name('guardar');
             Route::patch('analisis/{muestra}/cancelar', 'cancelar')->whereNumber('muestra')->name('cancelar');
             Route::get('analisis/{muestra}/archivos/{archivo}', 'archivo')->whereNumber('muestra')->name('archivo');
+            Route::post('analisis/{muestra}/archivos', 'guardarArchivos')->whereNumber('muestra')->name('archivos');
         });
 
     // El catálogo de preguntas se expone bajo 'cuestionario' pero el modelo es Pregunta.

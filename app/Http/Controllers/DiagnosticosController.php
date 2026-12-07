@@ -160,6 +160,7 @@ class DiagnosticosController extends Controller
                 'guardar' => $this->puedeGuardar($user, $diagnostico),
                 'emitir' => $this->puedeEmitir($user, $diagnostico),
                 'cancelar' => $this->puedeCancelar($user, $diagnostico),
+                'archivos' => $this->puedeModificarArchivos($user, $diagnostico),
             ],
         ]);
     }
@@ -243,8 +244,10 @@ class DiagnosticosController extends Controller
     }
 
     /**
-     * Descarga un archivo de la información adicional del diagnóstico, con
-     * el mismo acceso que la captura.
+     * Muestra un archivo de la información adicional del diagnóstico en el
+     * navegador (PDF, imágenes, texto) o lo descarga con ?descargar=1, con
+     * el mismo acceso que la captura. Los que el navegador no sabe mostrar
+     * (Word, Excel) se descargan de todos modos.
      */
     public function archivo(Request $request, Muestra $muestra, string $archivo): StreamedResponse
     {
@@ -253,7 +256,35 @@ class DiagnosticosController extends Controller
         $registro = collect((new InformacionAdicional)->archivos($muestra->diagnostico))->firstWhere('id', $archivo);
         abort_unless($registro && Storage::disk(InformacionAdicional::DISCO)->exists($registro['ruta']), 404);
 
-        return Storage::disk(InformacionAdicional::DISCO)->download($registro['ruta'], $registro['nombre']);
+        $disposicion = $request->boolean('descargar') ? 'attachment' : 'inline';
+
+        return Storage::disk(InformacionAdicional::DISCO)->response($registro['ruta'], $registro['nombre'], [], $disposicion);
+    }
+
+    /**
+     * Cambia sólo los archivos de la información adicional de un diagnóstico
+     * ya guardado o emitido, sin tocar lo demás: así se corrigen aunque el
+     * usuario no pueda modificar el diagnóstico (ej. ya emitido).
+     */
+    public function guardarArchivos(Request $request, Muestra $muestra): RedirectResponse
+    {
+        $user = $request->user();
+        $this->autorizarAnalisis($user, $muestra);
+
+        $diagnostico = $muestra->diagnostico;
+        abort_unless($this->puedeModificarArchivos($user, $diagnostico), 403);
+
+        $bloque = collect($this->perfilDe($muestra)->bloques())
+            ->first(fn (Bloque $b) => $b instanceof InformacionAdicional);
+        abort_unless($bloque, 404);
+
+        $validated = $request->validate(collect($bloque->reglas(false, $muestra))
+            ->mapWithKeys(fn ($reglas, $campo) => ["extras.{$bloque->clave()}.{$campo}" => $reglas])
+            ->all());
+
+        DB::transaction(fn () => $bloque->guardar($diagnostico, $validated['extras'][$bloque->clave()] ?? []));
+
+        return redirect()->route('diagnosticos.edit', $muestra)->with('success', 'Archivos actualizados.');
     }
 
     /** El perfil de captura del área del análisis; sin área, el general. */
@@ -452,6 +483,17 @@ class DiagnosticosController extends Controller
             Diagnostico::ESTADO_EMITIDO => $user->tienePermisoGranular('diagnosticos.modificar_emitidos'),
             default => true,
         };
+    }
+
+    /**
+     * Los archivos de un diagnóstico guardado o emitido los cambia cualquiera
+     * que capture diagnósticos, aunque no pueda modificar el diagnóstico.
+     */
+    private function puedeModificarArchivos(User $user, ?Diagnostico $diagnostico): bool
+    {
+        return in_array($diagnostico?->estado, [Diagnostico::ESTADO_EN_PROCESO, Diagnostico::ESTADO_EMITIDO], true)
+            && collect(['diagnosticos.agregar', 'diagnosticos.modificar', 'diagnosticos.emitir', 'diagnosticos.modificar_emitidos'])
+                ->contains(fn ($clave) => $user->tienePermisoGranular($clave));
     }
 
     private function puedeCancelar(User $user, ?Diagnostico $diagnostico): bool

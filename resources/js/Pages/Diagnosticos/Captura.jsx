@@ -164,7 +164,10 @@ export default function Captura({ analisis, diagnostico, perfil, resultados, max
         // Va por POST con _method=put: si un bloque trae archivos se envía
         // como multipart, y PHP no lee multipart en un PUT.
         transform((d) => ({ ...d, _method: 'put', accion, muestras: d.muestras.filter((m) => !estaVacia(m)) }));
-        post(route('diagnosticos.guardar', analisis.id), { preserveScroll: true });
+        // Con éxito la captura se vuelve a montar con lo guardado (los
+        // archivos recién subidos ya con su id); con errores se conserva lo
+        // capturado.
+        post(route('diagnosticos.guardar', analisis.id), { preserveScroll: true, preserveState: 'errors' });
     }
 
     // Al reemplazar el resultado desde un bloque, el editor se vuelve a montar
@@ -196,6 +199,7 @@ export default function Captura({ analisis, diagnostico, perfil, resultados, max
                         .filter(([k]) => k.startsWith(prefijo))
                         .map(([k, v]) => [k.slice(prefijo.length), v]))}
                     editable={editable}
+                    permisos={permisos}
                     muestras={data.muestras}
                     resultado={data.resultado}
                     reemplazarResultado={reemplazarResultado}

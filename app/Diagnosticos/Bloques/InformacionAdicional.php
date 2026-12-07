@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
 /**
  * Archivos de apoyo del diagnóstico (fotos, reportes de equipo, hojas de
  * cálculo...). Se guardan en el disco local, fuera de public, y su lista va en
- * extras.informacion_adicional.archivos; se descargan con
+ * extras.informacion_adicional.archivos; se ven o descargan con
  * diagnosticos.archivo, que revisa el acceso al análisis.
  *
  * Al guardar llegan los id de los archivos que se conservan (los demás se
@@ -82,6 +82,9 @@ class InformacionAdicional extends Bloque
             'maximoKb' => self::MAXIMO_KB,
             'maximoArchivos' => self::MAXIMO_ARCHIVOS,
             'extensiones' => self::EXTENSIONES,
+            // Para guardar sólo los archivos cuando el diagnóstico ya no se
+            // puede modificar (DiagnosticosController::guardarArchivos).
+            'urlGuardar' => route('diagnosticos.archivos', $muestra),
         ];
     }
 
