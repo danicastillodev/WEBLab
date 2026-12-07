@@ -15,6 +15,7 @@ use App\Models\Servicio;
 use App\Models\TipoMuestra;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -220,9 +221,28 @@ class HistoriaClinicaTipoMuestraTest extends TestCase
             ->post(route('historias-clinicas.store'), $this->datosHistoria([
                 'servicio_id' => $servicio->id, 'tipos_muestra' => [['id' => $suero->id, 'cantidad' => 1], ['id' => $suero->id, 'cantidad' => 1]],
             ]))
-            ->assertSessionHasErrors('muestras.0.tipos_muestra.0.id');
+            ->assertSessionHasErrors('muestras.0.tipos_muestra.1.id');
 
         $this->assertDatabaseCount('muestras', 0);
+    }
+
+    public function test_dos_analisis_distintos_pueden_llevar_el_mismo_tipo_de_muestra(): void
+    {
+        $suero = TipoMuestra::create(['nombre' => 'SUERO']);
+        $copro = Servicio::create(['clave' => 'COPRO', 'descripcion' => 'Coprológico', 'activo' => true]);
+        $hem = Servicio::create(['clave' => 'HEM', 'descripcion' => 'Hemograma', 'activo' => true]);
+        $copro->tiposMuestra()->attach($suero);
+        $hem->tiposMuestra()->attach($suero);
+
+        $datos = $this->datosHistoria(['servicio_id' => $copro->id, 'tipos_muestra' => [['id' => $suero->id, 'cantidad' => 2]]]);
+        $datos['muestras'][] = ['servicio_id' => $hem->id, 'cantidad' => 1, 'tipos_muestra' => [['id' => $suero->id, 'cantidad' => 3]]];
+
+        $this->actingAs($this->admin())
+            ->post(route('historias-clinicas.store'), $datos)
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('muestras', 2);
+        $this->assertSame(2, DB::table('muestra_tipo_muestra')->where('tipo_muestra_id', $suero->id)->count());
     }
 
     public function test_cada_tipo_de_muestra_requiere_una_cantidad_valida(): void

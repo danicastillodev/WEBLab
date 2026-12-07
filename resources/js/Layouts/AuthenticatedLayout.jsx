@@ -92,13 +92,14 @@ export default function AuthenticatedLayout({ header, children }) {
             acento: 'violet',
             icono: Cog6ToothIcon,
             etiqueta: 'Configuración General',
-            activo: actual('areas.*', 'datos-generales.*', 'parametros-operacion.*', 'mantenimiento-base-datos.*', 'servicios.*'),
+            activo: actual('areas.*', 'datos-generales.*', 'parametros-operacion.*', 'mantenimiento-base-datos.*', 'servicios.*', 'normas.*'),
             enlaces: [
                 enlace('Datos generales', 'datos-generales.edit', actual('datos-generales.*'), puedeVer('datos-generales'), BuildingOffice2Icon),
                 enlace('Mantenimiento de la base de datos', 'mantenimiento-base-datos.index', actual('mantenimiento-base-datos.*'), puedeVer('mantenimiento-base-datos'), CircleStackIcon),
                 enlace('Parámetros de Operación', 'parametros-operacion.edit', actual('parametros-operacion.*'), puedeVer('parametros-operacion'), AdjustmentsHorizontalIcon),
                 enlace('Catálogo de Áreas', 'areas.index', actual('areas.*'), puedeVer('areas'), Squares2X2Icon),
                 enlace('Catálogo de análisis', 'servicios.index', actual('servicios.index', 'servicios.edit'), puedeVer('servicios'), BeakerIcon),
+                enlace('Catálogo de normas', 'normas.index', actual('normas.*'), puedeVer('normas'), ScaleIcon),
             ],
         },
         {

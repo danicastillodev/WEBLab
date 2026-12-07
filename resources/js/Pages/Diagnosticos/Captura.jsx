@@ -336,8 +336,8 @@ export default function Captura({ analisis, diagnostico, perfil, resultados, max
                                             <td className="px-3 py-2">
                                                 <textarea rows={2} maxLength={15000} value={m.aretes} disabled={!editable}
                                                     onChange={(e) => cambiarMuestra(i, 'aretes', e.target.value)} className={`${celda} min-w-[12rem] resize-y`} />
-                                                {(() => {
-                                                    // Si hay aretes, tiene que haber uno por muestra de la fila.
+                                                {perfil.cuentaIdentificadores && (() => {
+                                                    // En Brucelosis, si hay aretes, tiene que haber uno por muestra de la fila.
                                                     const aretes = listaAretes(m.aretes).length;
                                                     const cantidad = parseInt(m.cantidad, 10) || 0;
                                                     return aretes > 0 && aretes !== cantidad ? (

@@ -536,6 +536,7 @@ class ComposerStaticInitc11f150be0732951857d8d4830647cd5
         'App\\Http\\Controllers\\MantenimientoBaseDatosController' => __DIR__ . '/../..' . '/app/Http/Controllers/MantenimientoBaseDatosController.php',
         'App\\Http\\Controllers\\MetodosController' => __DIR__ . '/../..' . '/app/Http/Controllers/MetodosController.php',
         'App\\Http\\Controllers\\MunicipiosController' => __DIR__ . '/../..' . '/app/Http/Controllers/MunicipiosController.php',
+        'App\\Http\\Controllers\\NormasController' => __DIR__ . '/../..' . '/app/Http/Controllers/NormasController.php',
         'App\\Http\\Controllers\\NotasAbonoController' => __DIR__ . '/../..' . '/app/Http/Controllers/NotasAbonoController.php',
         'App\\Http\\Controllers\\NotasPagoController' => __DIR__ . '/../..' . '/app/Http/Controllers/NotasPagoController.php',
         'App\\Http\\Controllers\\ParametrosOperacionController' => __DIR__ . '/../..' . '/app/Http/Controllers/ParametrosOperacionController.php',

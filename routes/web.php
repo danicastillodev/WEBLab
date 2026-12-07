@@ -13,6 +13,7 @@ use App\Http\Controllers\HistoriasClinicasController;
 use App\Http\Controllers\MantenimientoBaseDatosController;
 use App\Http\Controllers\MetodosController;
 use App\Http\Controllers\MunicipiosController;
+use App\Http\Controllers\NormasController;
 use App\Http\Controllers\NotasAbonoController;
 use App\Http\Controllers\NotasPagoController;
 use App\Http\Controllers\ParametrosOperacionController;
@@ -114,6 +115,10 @@ Route::middleware('auth')->group(function () {
     // Activar/desactivar; el permiso se revisa en el controlador.
     Route::patch('servicios/{servicio}/activo', [ServiciosController::class, 'updateActivo'])
         ->name('servicios.update-activo');
+    // Catálogo de normas: activar/desactivar (permiso revisado en el controlador).
+    Route::patch('normas/{norma}/activo', [NormasController::class, 'updateActivo'])
+        ->name('normas.update-activo');
+    Route::resource('normas', NormasController::class)->except(['show']);
     // Los análisis no se eliminan, sólo se desactivan.
     Route::resource('servicios', ServiciosController::class)->except(['show', 'destroy']);
     Route::resource('productos', ProductosController::class)->except(['show', 'destroy']);

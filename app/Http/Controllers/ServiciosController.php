@@ -90,7 +90,7 @@ class ServiciosController extends Controller
 
         return Inertia::render('Catalogos/Servicios/Edit', [
             'servicio' => $servicio,
-            ...$this->catalogos(),
+            ...$this->catalogos($servicio),
         ]);
     }
 
@@ -236,18 +236,24 @@ class ServiciosController extends Controller
 
     private function comoOpcion(string $catalogo, Model $registro): array
     {
-        return $registro->only($catalogo === 'norma' ? ['id', 'nombre', 'descripcion'] : ['id', 'nombre']);
+        return $registro->only($catalogo === 'norma' ? ['id', 'nombre', 'descripcion', 'activo'] : ['id', 'nombre']);
     }
 
-    private function catalogos(): array
+    private function catalogos(?Servicio $servicio = null): array
     {
+        // Sólo se ofrecen las normas activas, más las inactivas que el análisis
+        // ya tenga asignadas para no perderlas al guardar.
+        $asignadas = $servicio?->normas->pluck('id')->all() ?? [];
+
         return [
             'metodos' => Metodo::orderBy('nombre')->get(['id', 'nombre']),
             'categorias' => Categoria::orderBy('nombre')->get(['id', 'nombre']),
             'tiposMuestra' => TipoMuestra::general()->orderBy('nombre')->get(['id', 'nombre']),
             'areas' => Area::orderBy('nombre')->get(['id', 'nombre']),
             'analistas' => Analista::orderBy('nombre')->get(['id', 'nombre']),
-            'normas' => Norma::orderBy('nombre')->get(['id', 'nombre', 'descripcion']),
+            'normas' => Norma::where(fn ($query) => $query->where('activo', true)->orWhereIn('id', $asignadas))
+                ->orderBy('nombre')
+                ->get(['id', 'nombre', 'descripcion', 'activo']),
         ];
     }
 
@@ -273,7 +279,10 @@ class ServiciosController extends Controller
             'independiente' => ['boolean'],
             'activo' => ['boolean'],
             'normas' => ['array'],
-            'normas.*' => ['integer', 'exists:normas,id'],
+            // Una norma inactiva sólo se acepta si el análisis ya la tenía asignada.
+            'normas.*' => ['integer', Rule::exists('normas', 'id')->where(fn ($query) => $query
+                ->where('activo', true)
+                ->when($servicio, fn ($query) => $query->orWhereIn('id', $servicio->normas()->pluck('normas.id'))))],
             'tipos_muestra' => ['array'],
             'tipos_muestra.*' => ['integer', Rule::exists('tipo_muestras', 'id')->whereNull('prueba_id')],
         ]);

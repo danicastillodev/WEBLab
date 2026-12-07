@@ -43,6 +43,7 @@ class Diagnostico extends Model
         'extras',
         'estado',
         'fecha_emision',
+        'emitido_por',
         'created_by',
     ];
 
@@ -81,6 +82,12 @@ class Diagnostico extends Model
     public function muestra(): BelongsTo
     {
         return $this->belongsTo(Muestra::class);
+    }
+
+    /** Usuario que emitió el resultado: firma como analista en la hoja. */
+    public function emisor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'emitido_por');
     }
 
     public function creadoPor(): BelongsTo

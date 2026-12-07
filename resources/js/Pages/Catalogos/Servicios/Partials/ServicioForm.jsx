@@ -66,6 +66,9 @@ function ListaConAlta({ opciones, seleccion, onToggle, onAdd, onEditItem, etique
                         <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-1 py-0.5 text-sm text-gray-700" title={o.descripcion || undefined}>
                             <Checkbox checked={seleccion.includes(o.id)} onChange={() => onToggle(o.id)} />
                             {o.nombre}
+                            {o.activo === false && (
+                                <span className="rounded bg-gray-100 px-1.5 text-xs text-gray-500">inactiva</span>
+                            )}
                         </label>
                         {onEditItem && (
                             <button

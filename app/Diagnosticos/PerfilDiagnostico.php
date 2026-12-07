@@ -78,6 +78,16 @@ enum PerfilDiagnostico: string
         return ! in_array($this, [self::Patologia, self::Tuberculosis, self::Recepcion], true);
     }
 
+    /**
+     * Si los identificadores de cada fila de muestras son una lista (uno por
+     * muestra) que se cuenta contra la cantidad. Sólo en Brucelosis; en las
+     * demás áreas son texto libre.
+     */
+    public function cuentaIdentificadores(): bool
+    {
+        return $this === self::Brucella;
+    }
+
     /** @return list<array{value: string, label: string}> */
     public static function opciones(): array
     {

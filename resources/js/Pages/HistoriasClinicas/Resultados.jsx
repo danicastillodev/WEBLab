@@ -283,9 +283,12 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
         : '';
 
     const laboratorio = datosGenerales;
-    // En el PCR de influenza aviar la leyenda "Analista" se cambia por el
-    // médico responsable registrado en datos generales.
-    const leyendaAnalista = (muestra.es_influenza_aviar_pcr && laboratorio?.medico_responsable) || 'Analista';
+    // Firma como analista el médico que emitió el resultado (los emitidos antes
+    // de registrarlo caen al analista del servicio); en el PCR de influenza
+    // aviar firma el médico responsable registrado en datos generales.
+    const nombreAnalista = (muestra.es_influenza_aviar_pcr && laboratorio?.medico_responsable)
+        || diagnostico.emisor?.name
+        || servicio.analista?.nombre;
     const domicilio = laboratorio
         ? [laboratorio.direccion, laboratorio.colonia, laboratorio.municipio?.nombre, laboratorio.estado?.nombre].filter(Boolean).join(', ')
         : '';
@@ -372,8 +375,8 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
 
             <div className="reporte-caja reporte-firmas">
                 <div className="reporte-firma">
-                    {servicio.analista?.nombre}
-                    <strong>{leyendaAnalista}</strong>
+                    {nombreAnalista}
+                    <strong>Analista</strong>
                 </div>
                 <div className="reporte-firma">
                     {laboratorio?.jefe_laboratorio}

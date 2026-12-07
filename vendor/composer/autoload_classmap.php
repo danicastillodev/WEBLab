@@ -51,6 +51,7 @@ return array(
     'App\\Http\\Controllers\\MantenimientoBaseDatosController' => $baseDir . '/app/Http/Controllers/MantenimientoBaseDatosController.php',
     'App\\Http\\Controllers\\MetodosController' => $baseDir . '/app/Http/Controllers/MetodosController.php',
     'App\\Http\\Controllers\\MunicipiosController' => $baseDir . '/app/Http/Controllers/MunicipiosController.php',
+    'App\\Http\\Controllers\\NormasController' => $baseDir . '/app/Http/Controllers/NormasController.php',
     'App\\Http\\Controllers\\NotasAbonoController' => $baseDir . '/app/Http/Controllers/NotasAbonoController.php',
     'App\\Http\\Controllers\\NotasPagoController' => $baseDir . '/app/Http/Controllers/NotasPagoController.php',
     'App\\Http\\Controllers\\ParametrosOperacionController' => $baseDir . '/app/Http/Controllers/ParametrosOperacionController.php',
