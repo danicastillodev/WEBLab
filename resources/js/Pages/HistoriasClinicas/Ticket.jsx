@@ -177,7 +177,7 @@ export default function Ticket({ historia, datosGenerales }) {
                             <div className="ticket-muestra" key={muestra.id ?? i}>
                                 <p>Análisis: {muestra.servicio?.descripcion}</p>
                                 <p>Cantidad: {muestra.cantidad}</p>
-                                <p>Tipo: {(muestra.tipos_muestra ?? []).map((t) => t.nombre).join(', ')}</p>
+                                <p>Tipo: {(muestra.tipos_muestra ?? []).map((t) => `${t.pivot?.cantidad ?? ''} ${t.nombre}`.trim()).join(', ')}</p>
                                 <p>Especie: {historia.especie?.nombre}</p>
                             </div>
                         ))

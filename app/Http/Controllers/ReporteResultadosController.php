@@ -75,7 +75,7 @@ class ReporteResultadosController extends Controller
         return Inertia::render('HistoriasClinicas/Resultados', [
             'historia' => $historiaClinica->only([
                 'id', 'numero_caso', 'fecha_recepcion', 'sexo', 'edad_unidad', 'edad_valor',
-                'animales_explotacion', 'propietario', 'direccion', 'explotacion',
+                'animales_explotacion', 'medico_muestra', 'propietario', 'direccion', 'explotacion',
                 'especie', 'raza', 'funcionZootecnica',
             ]),
             'analisis' => $emitidas,

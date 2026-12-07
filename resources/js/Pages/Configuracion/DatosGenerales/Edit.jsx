@@ -177,7 +177,7 @@ export default function Edit({ datosGenerales, estados, municipios }) {
                             </div>
 
                             <div>
-                                <InputLabel htmlFor="medico_responsable" value="Médico responsable" />
+                                <InputLabel htmlFor="medico_responsable" value="Médico responsable de influenza aviar" />
                                 <TextInput
                                     id="medico_responsable"
                                     value={data.medico_responsable}

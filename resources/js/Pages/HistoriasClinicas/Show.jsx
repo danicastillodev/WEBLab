@@ -69,12 +69,6 @@ function Diagnostico({ diagnostico }) {
                     />
                 </div>
             )}
-            {diagnostico.extras?.medico_muestra?.nombre && (
-                <p className="text-sm text-gray-900">
-                    <span className="text-xs font-medium uppercase tracking-wider text-gray-500">Médico de muestra: </span>
-                    {diagnostico.extras.medico_muestra.nombre}
-                </p>
-            )}
             {diagnostico.extras?.observaciones?.texto && (
                 <div>
                     <p className="text-xs font-medium uppercase tracking-wider text-gray-500">Observaciones</p>
@@ -196,6 +190,7 @@ export default function Show({ historia }) {
                             <Campo etiqueta="Animales en la explotación">{historia.animales_explotacion}</Campo>
                             <Campo etiqueta="Animales muertos">{historia.animales_muertos}</Campo>
                             <Campo etiqueta="Animales enfermos">{historia.animales_enfermos}</Campo>
+                            <Campo etiqueta="Médico de muestra">{historia.medico_muestra}</Campo>
                             <div className="sm:col-span-2">
                                 <Campo etiqueta="Notas adicionales">{historia.notas_adicionales}</Campo>
                             </div>
@@ -226,7 +221,7 @@ export default function Show({ historia }) {
                                         <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-3">
                                             <Campo etiqueta="Análisis">{muestra.servicio?.descripcion}</Campo>
                                             <Campo etiqueta="Cantidad">{muestra.cantidad}</Campo>
-                                            <Campo etiqueta={(muestra.tipos_muestra ?? []).length > 1 ? 'Tipos de muestra' : 'Tipo de muestra'}>{(muestra.tipos_muestra ?? []).map((t) => t.nombre).join(', ') || '—'}</Campo>
+                                            <Campo etiqueta={(muestra.tipos_muestra ?? []).length > 1 ? 'Tipos de muestra' : 'Tipo de muestra'}>{(muestra.tipos_muestra ?? []).map((t) => `${t.pivot?.cantidad ?? ''} ${t.nombre}`.trim()).join(', ') || '—'}</Campo>
                                             <Campo etiqueta="Fecha de realización">{formatFecha(muestra.diagnostico?.fecha_realizacion)}</Campo>
                                             <Campo etiqueta="Fecha de emisión">{formatFechaHora(muestra.diagnostico?.fecha_emision) || '—'}</Campo>
                                             {muestra.notas && (

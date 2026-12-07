@@ -78,6 +78,7 @@ class HistoriaClinica extends Model
         'animales_explotacion',
         'animales_muertos',
         'animales_enfermos',
+        'medico_muestra',
         'notas_adicionales',
         'estado',
         'impreso',

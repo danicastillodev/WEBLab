@@ -35,6 +35,14 @@ class Servicio extends Model
         'independiente' => 'boolean',
     ];
 
+    /** Si es un PCR de influenza aviar: lleva médico de muestra y resultado sugerido. */
+    public function esInfluenzaAviarPcr(): bool
+    {
+        $descripcion = mb_strtoupper((string) $this->descripcion);
+
+        return str_contains($descripcion, 'INFLUENZA AVIAR') && str_contains($descripcion, 'PCR');
+    }
+
     public function area(): BelongsTo
     {
         return $this->belongsTo(Area::class);

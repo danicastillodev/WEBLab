@@ -189,6 +189,7 @@ return [
         'animales_explotacion' => 'animales en explotación',
         'animales_muertos' => 'animales muertos',
         'animales_enfermos' => 'animales enfermos',
+        'medico_muestra' => 'médico de muestra',
         'notas_adicionales' => 'notas adicionales',
 
         // Muestras
