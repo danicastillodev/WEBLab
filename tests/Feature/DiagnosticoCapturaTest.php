@@ -117,7 +117,7 @@ class DiagnosticoCapturaTest extends TestCase
         // La tabla de muestras se desglosa con los tipos de muestra del análisis.
         $this->assertArrayHasKey('tipos_muestra', $props['analisis']);
         $this->assertNull($props['diagnostico']);
-        $this->assertSame(['guardar' => true, 'emitir' => true, 'cancelar' => true], $props['permisos']);
+        $this->assertSame(['guardar' => true, 'emitir' => true, 'cancelar' => true, 'archivos' => false], $props['permisos']);
     }
 
     public function test_guardar_deja_el_analisis_en_proceso(): void
@@ -502,14 +502,15 @@ class DiagnosticoCapturaTest extends TestCase
         $this->assertNull($muestra->fresh()->diagnostico->extras);
     }
 
-    public function test_serologia_trae_plantillas_observaciones_e_informacion_adicional(): void
+    public function test_serologia_trae_generador_observaciones_e_informacion_adicional(): void
     {
         $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Serologia]);
 
+        // El generador arma el texto con la descripción del análisis.
         $this->actingAs($this->analista())->get(route('diagnosticos.edit', $this->analisis()))
             ->assertInertia(fn ($page) => $page
-                ->where('perfil.bloques.0.clave', 'plantilla_resultado')
-                ->where('perfil.bloques.0.props.plantillas.0.muestra_plural', 'SUEROS SANGUINEOS')
+                ->where('perfil.bloques.0.clave', 'generador_serologia')
+                ->where('perfil.bloques.0.props.analisis', 'Brucella Tarjeta')
                 ->where('perfil.bloques.1.clave', 'observaciones')
                 ->where('perfil.bloques.2.clave', 'informacion_adicional')
                 ->where('perfil.bloques.2.props.archivos', []));
@@ -543,7 +544,12 @@ class DiagnosticoCapturaTest extends TestCase
                 ->where('perfil.bloques.2.props.archivos.0.nombre', 'lecturas.pdf')
                 ->missing('perfil.bloques.2.props.archivos.0.ruta'));
 
+        // Por omisión se abre en el navegador; con ?descargar=1 se descarga.
         $this->actingAs($user)->get(route('diagnosticos.archivo', [$muestra, $archivo['id']]))
+            ->assertOk()
+            ->assertHeader('content-disposition', 'inline; filename=lecturas.pdf');
+
+        $this->actingAs($user)->get(route('diagnosticos.archivo', [$muestra, $archivo['id'], 'descargar' => 1]))
             ->assertOk()
             ->assertDownload('lecturas.pdf');
 
@@ -820,5 +826,85 @@ class DiagnosticoCapturaTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertSame(['peso_kg' => 12.5, 'manifiesto' => 'M-001'], $muestra->fresh()->diagnostico->extras['eliminacion']);
+    }
+
+    /** Un diagnóstico de Serología emitido con un archivo; devuelve el registro del archivo. */
+    private function emitidoConArchivo(Muestra $muestra, ?User $user = null): array
+    {
+        $this->actingAs($user ?? $this->analista())->put(route('diagnosticos.guardar', $muestra), $this->datos([
+            'accion' => 'emitir',
+            'extras' => ['informacion_adicional' => ['nuevos' => [UploadedFile::fake()->create('lecturas.pdf', 20, 'application/pdf')]]],
+        ]))->assertSessionHasNoErrors();
+
+        return $muestra->fresh()->diagnostico->extras['informacion_adicional']['archivos'][0];
+    }
+
+    public function test_los_archivos_de_un_emitido_se_cambian_sin_modificar_el_diagnostico(): void
+    {
+        Storage::fake(InformacionAdicional::DISCO);
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Serologia]);
+        $muestra = $this->analisis();
+        $viejo = $this->emitidoConArchivo($muestra);
+        $antes = $muestra->fresh()->diagnostico;
+
+        // Sin "modificar emitidos" no puede guardar el diagnóstico, pero sí sus archivos.
+        $user = $this->analista(['diagnosticos.agregar', 'diagnosticos.modificar', 'diagnosticos.consultar_de_otros']);
+        $this->actingAs($user)->get(route('diagnosticos.edit', $muestra))
+            ->assertInertia(fn ($page) => $page
+                ->where('permisos.guardar', false)
+                ->where('permisos.archivos', true)
+                ->where('perfil.bloques.2.props.urlGuardar', route('diagnosticos.archivos', $muestra)));
+
+        $this->actingAs($user)->post(route('diagnosticos.archivos', $muestra), [
+            'extras' => ['informacion_adicional' => ['nuevos' => [UploadedFile::fake()->image('foto.jpg')]]],
+        ])->assertRedirect(route('diagnosticos.edit', $muestra))->assertSessionHasNoErrors();
+
+        $diagnostico = $muestra->fresh()->diagnostico;
+        $this->assertSame(['foto.jpg'], array_column($diagnostico->extras['informacion_adicional']['archivos'], 'nombre'));
+        Storage::disk(InformacionAdicional::DISCO)->assertMissing($viejo['ruta']);
+        $this->assertSame(Diagnostico::ESTADO_EMITIDO, $diagnostico->estado);
+        $this->assertSame($antes->resultado, $diagnostico->resultado);
+        $this->assertEquals($antes->fecha_emision, $diagnostico->fecha_emision);
+    }
+
+    public function test_los_archivos_sueltos_se_validan(): void
+    {
+        Storage::fake(InformacionAdicional::DISCO);
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Serologia]);
+        $muestra = $this->analisis();
+        $user = $this->analista();
+        $this->emitidoConArchivo($muestra, $user);
+
+        $this->actingAs($user)->post(route('diagnosticos.archivos', $muestra), [
+            'extras' => ['informacion_adicional' => ['nuevos' => [UploadedFile::fake()->create('script.exe', 10)]]],
+        ])->assertSessionHasErrors('extras.informacion_adicional.nuevos.0');
+    }
+
+    public function test_los_archivos_sueltos_requieren_diagnostico_guardado_y_permiso(): void
+    {
+        Storage::fake(InformacionAdicional::DISCO);
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Serologia]);
+        $sinGuardar = $this->analisis();
+        $archivo = ['extras' => ['informacion_adicional' => ['nuevos' => [UploadedFile::fake()->create('a.pdf', 5, 'application/pdf')]]]];
+
+        $user = $this->analista();
+        $this->actingAs($user)->post(route('diagnosticos.archivos', $sinGuardar), $archivo)->assertForbidden();
+
+        $emitido = $this->analisis();
+        $this->emitidoConArchivo($emitido, $user);
+        $soloConsulta = $this->analista(['diagnosticos.consultar_de_otros']);
+        $this->actingAs($soloConsulta)->post(route('diagnosticos.archivos', $emitido), $archivo)->assertForbidden();
+
+        $emitido->diagnostico->update(['estado' => Diagnostico::ESTADO_CANCELADO]);
+        $this->actingAs($user)->post(route('diagnosticos.archivos', $emitido), $archivo)->assertForbidden();
+    }
+
+    public function test_un_area_sin_archivos_no_los_guarda_sueltos(): void
+    {
+        $muestra = $this->analisis();
+        $user = $this->analista();
+        $this->actingAs($user)->put(route('diagnosticos.guardar', $muestra), $this->datos());
+
+        $this->actingAs($user)->post(route('diagnosticos.archivos', $muestra), [])->assertNotFound();
     }
 }

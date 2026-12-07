@@ -10,10 +10,10 @@ use App\Diagnosticos\Bloques\CultivoMicobacterias;
 use App\Diagnosticos\Bloques\Eliminacion;
 use App\Diagnosticos\Bloques\GeneradorBrucella;
 use App\Diagnosticos\Bloques\GeneradorMuestras;
+use App\Diagnosticos\Bloques\GeneradorSerologia;
 use App\Diagnosticos\Bloques\Hallazgos;
 use App\Diagnosticos\Bloques\InformacionAdicional;
 use App\Diagnosticos\Bloques\Observaciones;
-use App\Diagnosticos\Bloques\PlantillaResultado;
 use App\Diagnosticos\Bloques\TitulosHi;
 
 /**
@@ -56,7 +56,7 @@ enum PerfilDiagnostico: string
             self::General => [],
             self::Brucella => [GeneradorBrucella::class],
             self::Pcr => [GeneradorMuestras::class],
-            self::Serologia => [PlantillaResultado::class, Observaciones::class, InformacionAdicional::class],
+            self::Serologia => [GeneradorSerologia::class, Observaciones::class, InformacionAdicional::class],
             self::Patologia => [Hallazgos::class, Observaciones::class, InformacionAdicional::class],
             self::Bacteriologia => [AislamientoBacteriano::class, Antibiograma::class, Observaciones::class, InformacionAdicional::class],
             self::Virologia => [AislamientoViral::class, TitulosHi::class, Observaciones::class],
