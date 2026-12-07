@@ -21,6 +21,7 @@ export default function Edit({ datosGenerales, estados, municipios }) {
         telefono: datosGenerales?.telefono ?? '',
         email: datosGenerales?.email ?? '',
         jefe_laboratorio: datosGenerales?.jefe_laboratorio ?? '',
+        medico_responsable: datosGenerales?.medico_responsable ?? '',
         numero_autorizacion: datosGenerales?.numero_autorizacion ?? '',
     });
 
@@ -173,6 +174,19 @@ export default function Edit({ datosGenerales, estados, municipios }) {
                                     className="mt-1 block w-full"
                                 />
                                 <InputError message={errors.jefe_laboratorio} className="mt-2" />
+                            </div>
+
+                            <div>
+                                <InputLabel htmlFor="medico_responsable" value="Médico responsable" />
+                                <TextInput
+                                    id="medico_responsable"
+                                    value={data.medico_responsable}
+                                    onChange={(e) => setData('medico_responsable', e.target.value)}
+                                    className="mt-1 block w-full"
+                                    maxLength={150}
+                                    placeholder="Opcional"
+                                />
+                                <InputError message={errors.medico_responsable} className="mt-2" />
                             </div>
 
                             <div>

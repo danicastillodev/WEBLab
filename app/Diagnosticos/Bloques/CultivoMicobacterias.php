@@ -42,7 +42,7 @@ class CultivoMicobacterias extends Bloque
         return 'cultivo_micobacterias';
     }
 
-    public function reglas(bool $emitir): array
+    public function reglas(bool $emitir, Muestra $muestra): array
     {
         return [
             'baciloscopia' => ['nullable', Rule::in(self::LECTURAS)],

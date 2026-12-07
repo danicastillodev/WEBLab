@@ -104,7 +104,7 @@ function EditorResultado({ valor, onChange, maximo, deshabilitado }) {
     );
 }
 
-export default function Captura({ analisis, diagnostico, perfil, resultados, maximoResultado, permisos }) {
+export default function Captura({ analisis, diagnostico, perfil, resultados, resultadoSugerido, maximoResultado, permisos }) {
     const { flash } = usePage().props;
     const historia = analisis.historia_clinica;
     const tipoMuestra = analisis.tipo_muestra?.nombre ?? '';
@@ -118,7 +118,8 @@ export default function Captura({ analisis, diagnostico, perfil, resultados, max
                 cantidad: String(cantidad), identificacion, resultado, aretes: aretes ?? '',
             }))
             : editable ? [filaVacia()] : [],
-        resultado: diagnostico?.resultado ?? '',
+        // Sin resultado guardado, arranca con el texto sugerido del análisis (si tiene).
+        resultado: diagnostico?.resultado || (editable ? resultadoSugerido ?? '' : ''),
         // Datos de los bloques del perfil del área, por clave.
         extras: Object.fromEntries(perfil.bloques.map((b) => [b.clave, b.valor ?? {}])),
     });

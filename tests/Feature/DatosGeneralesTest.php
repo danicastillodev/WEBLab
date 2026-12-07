@@ -40,12 +40,14 @@ class DatosGeneralesTest extends TestCase
                 'estado_id' => $estado->id,
                 'municipio_id' => $municipio->id,
                 'jefe_laboratorio' => 'Dra. Ana Ruiz',
+                'medico_responsable' => 'MVZ. Juan Pérez',
             ])
             ->assertRedirect(route('datos-generales.edit'));
 
         $this->assertDatabaseHas('datos_generales', [
             'razon_social' => 'Laboratorio S.A. de C.V.',
             'nombre_laboratorio' => 'WebLab',
+            'medico_responsable' => 'MVZ. Juan Pérez',
         ]);
     }
 

@@ -23,7 +23,7 @@ class BetaAgonistas extends Bloque
         return 'beta_agonistas';
     }
 
-    public function reglas(bool $emitir): array
+    public function reglas(bool $emitir, Muestra $muestra): array
     {
         return [
             'analito' => ['required', 'string', 'max:50'],

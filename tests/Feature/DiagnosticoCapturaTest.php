@@ -39,7 +39,7 @@ class DiagnosticoCapturaTest extends TestCase
         $this->area = Area::create(['nombre' => 'Serología']);
     }
 
-    private function analisis(?Area $area = null, int $cantidad = 5): Muestra
+    private function analisis(?Area $area = null, int $cantidad = 5, string $descripcion = 'Brucella Tarjeta'): Muestra
     {
         $propietario = Propietario::create(['nombre' => 'Ana', 'apellidos' => 'Pérez']);
         $estado = Estado::where('clave', 'JAL')->firstOrFail();
@@ -55,7 +55,7 @@ class DiagnosticoCapturaTest extends TestCase
         $servicio = Servicio::create([
             'clave' => strtoupper(substr(md5(microtime()), 0, 8)),
             'siglas' => 'BRT',
-            'descripcion' => 'Brucella Tarjeta',
+            'descripcion' => $descripcion,
             'area_id' => ($area ?? $this->area)->id,
         ]);
         $historia = HistoriaClinica::create([
@@ -434,9 +434,9 @@ class DiagnosticoCapturaTest extends TestCase
         }
     }
 
-    public function test_pcr_guarda_las_observaciones_y_las_trae_al_abrir(): void
+    public function test_patologia_guarda_las_observaciones_y_las_trae_al_abrir(): void
     {
-        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Pcr]);
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Patologia]);
         $muestra = $this->analisis();
         $user = $this->analista();
 
@@ -447,20 +447,20 @@ class DiagnosticoCapturaTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertSame(
-            ['observaciones' => ['texto' => 'Muestra ligeramente hemolizada.']],
-            $muestra->fresh()->diagnostico->extras,
+            ['texto' => 'Muestra ligeramente hemolizada.'],
+            $muestra->fresh()->diagnostico->extras['observaciones'],
         );
 
         $this->actingAs($user)->get(route('diagnosticos.edit', $muestra))
             ->assertInertia(fn ($page) => $page
-                ->where('perfil.bloques.0.clave', 'observaciones')
-                ->where('perfil.bloques.0.valor.texto', 'Muestra ligeramente hemolizada.')
-                ->where('perfil.bloques.0.props.maximo', Observaciones::MAXIMO));
+                ->where('perfil.bloques.1.clave', 'observaciones')
+                ->where('perfil.bloques.1.valor.texto', 'Muestra ligeramente hemolizada.')
+                ->where('perfil.bloques.1.props.maximo', Observaciones::MAXIMO));
     }
 
     public function test_las_observaciones_tienen_un_maximo(): void
     {
-        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Pcr]);
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Patologia]);
         $muestra = $this->analisis();
 
         $this->actingAs($this->analista())
@@ -468,6 +468,78 @@ class DiagnosticoCapturaTest extends TestCase
                 'extras' => ['observaciones' => ['texto' => str_repeat('a', Observaciones::MAXIMO + 1)]],
             ]))
             ->assertSessionHasErrors('extras.observaciones.texto');
+    }
+
+    public function test_pcr_de_influenza_no_se_emite_sin_medico_de_muestra(): void
+    {
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Pcr]);
+        $muestra = $this->analisis(descripcion: 'INFLUENZA AVIAR PCR');
+        $user = $this->analista();
+
+        $this->actingAs($user)->get(route('diagnosticos.edit', $muestra))
+            ->assertInertia(fn ($page) => $page
+                ->where('perfil.bloques.0.clave', 'medico_muestra')
+                ->where('perfil.bloques.0.props.requerido', true));
+
+        // Guardar en proceso no lo exige; emitir sí.
+        $this->actingAs($user)
+            ->put(route('diagnosticos.guardar', $muestra), $this->datos())
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($user)
+            ->put(route('diagnosticos.guardar', $muestra), $this->datos(['accion' => 'emitir']))
+            ->assertSessionHasErrors('extras.medico_muestra.nombre');
+
+        $this->actingAs($user)
+            ->put(route('diagnosticos.guardar', $muestra), $this->datos([
+                'accion' => 'emitir',
+                'extras' => ['medico_muestra' => ['nombre' => ' MVZ Juan López ']],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $diagnostico = $muestra->fresh()->diagnostico;
+        $this->assertSame(Diagnostico::ESTADO_EMITIDO, $diagnostico->estado);
+        $this->assertSame('MVZ Juan López', $diagnostico->extras['medico_muestra']['nombre']);
+    }
+
+    public function test_influenza_aviar_pcr_sugiere_el_resultado(): void
+    {
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Pcr]);
+        $muestra = $this->analisis(descripcion: 'Influenza Aviar PCR');
+        $user = $this->analista();
+
+        $this->actingAs($user)->get(route('diagnosticos.edit', $muestra))
+            ->assertInertia(fn ($page) => $page->where(
+                'resultadoSugerido',
+                '<p>5 SUERO SANGUINEO PARA EL DIAGNÓSTICO DE INFLUENZA AVIAR MEDIANTE RT-PCR EN TIEMPO REAL</p>',
+            ));
+    }
+
+    public function test_otros_analisis_no_sugieren_resultado(): void
+    {
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Pcr]);
+        $user = $this->analista();
+
+        foreach (['INFLUENZA PORCINA PCR', 'INFLUENZA AVIAR HI', 'PRRS PCR'] as $descripcion) {
+            $this->actingAs($user)->get(route('diagnosticos.edit', $this->analisis(descripcion: $descripcion)))
+                ->assertInertia(fn ($page) => $page->where('resultadoSugerido', null));
+        }
+    }
+
+    public function test_otro_pcr_se_emite_sin_medico_de_muestra(): void
+    {
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Pcr]);
+        $muestra = $this->analisis(descripcion: 'PRRS PCR');
+        $user = $this->analista();
+
+        $this->actingAs($user)->get(route('diagnosticos.edit', $muestra))
+            ->assertInertia(fn ($page) => $page->where('perfil.bloques.0.props.requerido', false));
+
+        $this->actingAs($user)
+            ->put(route('diagnosticos.guardar', $muestra), $this->datos(['accion' => 'emitir']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(Diagnostico::ESTADO_EMITIDO, $muestra->fresh()->diagnostico->estado);
     }
 
     public function test_un_area_sin_el_bloque_no_guarda_sus_datos(): void
@@ -603,6 +675,7 @@ class DiagnosticoCapturaTest extends TestCase
     public function test_cada_area_del_sistema_anterior_trae_sus_bloques(): void
     {
         $esperados = [
+            'pcr' => ['medico_muestra'],
             'patologia' => ['hallazgos', 'observaciones', 'informacion_adicional'],
             'bacteriologia' => ['aislamientos', 'antibiograma', 'observaciones', 'informacion_adicional'],
             'virologia' => ['aislamiento_viral', 'titulos_hi', 'observaciones'],

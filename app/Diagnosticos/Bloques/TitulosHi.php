@@ -23,7 +23,7 @@ class TitulosHi extends Bloque
         return 'titulos_hi';
     }
 
-    public function reglas(bool $emitir): array
+    public function reglas(bool $emitir, Muestra $muestra): array
     {
         return [
             'filas' => ['nullable', 'array', 'max:'.self::MAXIMO_FILAS],

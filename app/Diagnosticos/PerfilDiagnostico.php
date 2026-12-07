@@ -11,6 +11,7 @@ use App\Diagnosticos\Bloques\Eliminacion;
 use App\Diagnosticos\Bloques\GeneradorBrucella;
 use App\Diagnosticos\Bloques\Hallazgos;
 use App\Diagnosticos\Bloques\InformacionAdicional;
+use App\Diagnosticos\Bloques\MedicoMuestra;
 use App\Diagnosticos\Bloques\Observaciones;
 use App\Diagnosticos\Bloques\PlantillaResultado;
 use App\Diagnosticos\Bloques\TitulosHi;
@@ -54,7 +55,7 @@ enum PerfilDiagnostico: string
         $clases = match ($this) {
             self::General => [],
             self::Brucella => [GeneradorBrucella::class],
-            self::Pcr => [Observaciones::class],
+            self::Pcr => [MedicoMuestra::class],
             self::Serologia => [PlantillaResultado::class, Observaciones::class, InformacionAdicional::class],
             self::Patologia => [Hallazgos::class, Observaciones::class, InformacionAdicional::class],
             self::Bacteriologia => [AislamientoBacteriano::class, Antibiograma::class, Observaciones::class, InformacionAdicional::class],

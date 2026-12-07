@@ -4,6 +4,7 @@ namespace App\Diagnosticos\Bloques;
 
 use App\Diagnosticos\Bloque;
 use App\Models\Diagnostico;
+use App\Models\Muestra;
 use Illuminate\Validation\Rule;
 
 /**
@@ -22,7 +23,7 @@ class Antibiograma extends Bloque
         return 'antibiograma';
     }
 
-    public function reglas(bool $emitir): array
+    public function reglas(bool $emitir, Muestra $muestra): array
     {
         return [
             'microorganismo' => ['nullable', 'string', 'max:150', 'required_with:'.$this->campo('filas')],

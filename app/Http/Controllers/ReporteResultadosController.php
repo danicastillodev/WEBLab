@@ -34,7 +34,7 @@ class ReporteResultadosController extends Controller
             'muestras.servicio.metodo:id,nombre',
             'muestras.servicio.normas:id,nombre,descripcion',
             'muestras.servicio.analista:id,nombre',
-            'muestras.tipoMuestra:id,nombre',
+            'muestras.tiposMuestra:id,nombre',
             'muestras.diagnostico.muestras',
         ]);
 

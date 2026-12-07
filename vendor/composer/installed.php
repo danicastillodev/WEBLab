@@ -1,9 +1,9 @@
 <?php return array(
     'root' => array(
         'name' => 'laravel/laravel',
-        'pretty_version' => 'dev-be1c4b77d041fef9d53cfbe3bcd2bcf6888615d0',
-        'version' => 'dev-be1c4b77d041fef9d53cfbe3bcd2bcf6888615d0',
-        'reference' => 'be1c4b77d041fef9d53cfbe3bcd2bcf6888615d0',
+        'pretty_version' => 'dev-70e352c99afa636cb965b3335c07179d9213fb21',
+        'version' => 'dev-70e352c99afa636cb965b3335c07179d9213fb21',
+        'reference' => '70e352c99afa636cb965b3335c07179d9213fb21',
         'type' => 'project',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -362,9 +362,9 @@
             'dev_requirement' => false,
         ),
         'laravel/laravel' => array(
-            'pretty_version' => 'dev-be1c4b77d041fef9d53cfbe3bcd2bcf6888615d0',
-            'version' => 'dev-be1c4b77d041fef9d53cfbe3bcd2bcf6888615d0',
-            'reference' => 'be1c4b77d041fef9d53cfbe3bcd2bcf6888615d0',
+            'pretty_version' => 'dev-70e352c99afa636cb965b3335c07179d9213fb21',
+            'version' => 'dev-70e352c99afa636cb965b3335c07179d9213fb21',
+            'reference' => '70e352c99afa636cb965b3335c07179d9213fb21',
             'type' => 'project',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),

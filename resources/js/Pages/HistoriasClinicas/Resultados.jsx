@@ -253,12 +253,13 @@ function Resultado({ diagnostico }) {
 function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fechaImpresion }) {
     const diagnostico = muestra.diagnostico;
     const observaciones = diagnostico.extras?.observaciones?.texto;
+    const medicoMuestra = diagnostico.extras?.medico_muestra?.nombre;
     const servicio = muestra.servicio ?? {};
     const caso = [historia.numero_caso, servicio.siglas].filter(Boolean).join('-');
 
     // "Realizado en": cuántas muestras se trabajaron y de qué tipo.
     const trabajadas = (diagnostico.muestras ?? []).reduce((suma, m) => suma + Number(m.cantidad || 0), 0) || muestra.cantidad;
-    const realizadoEn = [trabajadas, muestra.tipo_muestra?.nombre].filter(Boolean).join(' ');
+    const realizadoEn = [trabajadas, (muestra.tipos_muestra ?? []).map((t) => t.nombre).join(', ')].filter(Boolean).join(' ');
 
     const direccion = historia.direccion;
     const calle = direccion
@@ -320,8 +321,9 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
                     <Dato etiqueta="Análisis">{servicio.descripcion}</Dato>
                     <Dato etiqueta="Realizado en">{realizadoEn}</Dato>
                 </div>
-                <div style={{ marginTop: '2mm' }}>
+                <div className="reporte-fila" style={{ marginTop: '2mm' }}>
                     <Dato etiqueta="Método">{servicio.metodo?.nombre}</Dato>
+                    {medicoMuestra && <Dato etiqueta="Médico de muestra">{medicoMuestra}</Dato>}
                 </div>
             </div>
 

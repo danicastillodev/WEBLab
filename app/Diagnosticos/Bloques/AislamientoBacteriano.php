@@ -4,6 +4,7 @@ namespace App\Diagnosticos\Bloques;
 
 use App\Diagnosticos\Bloque;
 use App\Models\Diagnostico;
+use App\Models\Muestra;
 
 /**
  * Microorganismos aislados en Bacteriología, uno por fila con la muestra u
@@ -18,7 +19,7 @@ class AislamientoBacteriano extends Bloque
         return 'aislamientos';
     }
 
-    public function reglas(bool $emitir): array
+    public function reglas(bool $emitir, Muestra $muestra): array
     {
         return [
             'filas' => ['nullable', 'array', 'max:'.self::MAXIMO_FILAS],
