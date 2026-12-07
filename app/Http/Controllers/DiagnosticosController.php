@@ -189,6 +189,7 @@ class DiagnosticosController extends Controller
                 'resultado' => $validated['resultado'],
                 'estado' => $emitir ? Diagnostico::ESTADO_EMITIDO : Diagnostico::ESTADO_EN_PROCESO,
                 'fecha_emision' => $emitir ? now() : null,
+                'emitido_por' => $emitir ? $user->id : null,
             ])->save();
 
             $diagnostico->muestras()->delete();

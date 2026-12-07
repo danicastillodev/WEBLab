@@ -108,7 +108,11 @@ function TiposMuestraAnalisis({ value, onChange, opciones, disabled, errores = {
             {value.map((t, j) => (
                 <div key={t.id}>
                     <div className="flex items-center gap-2">
-                        <span className="flex-1 truncate rounded-md bg-indigo-50 px-3 py-2 text-sm text-indigo-700 ring-1 ring-indigo-200">
+                        {/* El nombre se corta si es largo; al pasar el mouse se ve completo. */}
+                        <span
+                            title={nombre(t.id)}
+                            className="flex-1 cursor-default truncate rounded-md bg-indigo-50 px-3 py-2 text-sm text-indigo-700 ring-1 ring-indigo-200"
+                        >
                             {nombre(t.id)}
                         </span>
                         <TextInput

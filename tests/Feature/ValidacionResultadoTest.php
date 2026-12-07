@@ -32,6 +32,8 @@ class ValidacionResultadoTest extends TestCase
 
     private HistoriaClinica $historia;
 
+    private ?User $emisor = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -81,6 +83,7 @@ class ValidacionResultadoTest extends TestCase
         $diagnostico = Diagnostico::create([
             'muestra_id' => $muestra->id,
             'estado' => $estado,
+            'emitido_por' => ($this->emisor ??= User::factory()->create(['name' => 'Dra. Ramírez']))->id,
             'fecha_realizacion' => '2026-11-03',
             'fecha_emision' => '2026-11-05 09:00:00',
         ]);
@@ -107,7 +110,8 @@ class ValidacionResultadoTest extends TestCase
             ->where('analisis.2.url_validacion', null)
             ->where('analisis.0.es_influenza_aviar_pcr', true)
             ->where('analisis.1.es_influenza_aviar_pcr', false)
-            ->where('analisis.2.es_influenza_aviar_pcr', false));
+            ->where('analisis.2.es_influenza_aviar_pcr', false)
+            ->where('analisis.0.diagnostico.emisor.name', 'Dra. Ramírez'));
 
         $this->assertNull($otroPcr->diagnostico->fresh()->folio_validacion);
 

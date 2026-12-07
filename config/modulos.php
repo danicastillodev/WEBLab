@@ -31,6 +31,7 @@ return [
         'plantillas-resultado' => 'Plantillas de Resultado',
         'tipos-muestra' => 'Tipos de Muestra',
         'servicios' => 'Análisis',
+        'normas' => 'Normas',
         'productos' => 'Productos',
         'clientes' => 'Clientes',
         'users' => 'Usuarios',
@@ -61,7 +62,7 @@ return [
         ],
         'servicios' => [
             'etiqueta' => 'Análisis',
-            'modulos' => ['servicios'],
+            'modulos' => ['servicios', 'normas'],
             'grupos_granulares' => [],
         ],
         'reportes' => [

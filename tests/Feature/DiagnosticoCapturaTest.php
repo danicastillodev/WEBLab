@@ -134,6 +134,7 @@ class DiagnosticoCapturaTest extends TestCase
         $this->assertSame(Diagnostico::ESTADO_EN_PROCESO, $diagnostico->estado);
         $this->assertSame('2026-10-28', substr($diagnostico->fecha_realizacion, 0, 10));
         $this->assertNull($diagnostico->fecha_emision);
+        $this->assertNull($diagnostico->emitido_por);
         $this->assertSame($user->id, $diagnostico->created_by);
         $this->assertSame([3, 2], $diagnostico->muestras->pluck('cantidad')->all());
         $this->assertSame('<p>Sin <b>hallazgos</b></p>', $diagnostico->resultado);
@@ -155,8 +156,9 @@ class DiagnosticoCapturaTest extends TestCase
     public function test_emitir_deja_el_analisis_emitido(): void
     {
         $muestra = $this->analisis();
+        $user = $this->analista();
 
-        $this->actingAs($this->analista())
+        $this->actingAs($user)
             ->put(route('diagnosticos.guardar', $muestra), $this->datos(['accion' => 'emitir']))
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('diagnosticos.index'));
@@ -164,6 +166,8 @@ class DiagnosticoCapturaTest extends TestCase
         $diagnostico = $muestra->fresh()->diagnostico;
         $this->assertSame(Diagnostico::ESTADO_EMITIDO, $diagnostico->estado);
         $this->assertNotNull($diagnostico->fecha_emision);
+        // Quien emite firma como analista en la hoja de resultados.
+        $this->assertSame($user->id, $diagnostico->emitido_por);
     }
 
     public function test_no_se_emite_sin_muestras(): void

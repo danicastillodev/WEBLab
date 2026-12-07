@@ -35,6 +35,7 @@ class ReporteResultadosController extends Controller
             'muestras.servicio.analista:id,nombre',
             'muestras.tiposMuestra:id,nombre',
             'muestras.diagnostico.muestras',
+            'muestras.diagnostico.emisor:id,name',
         ]);
 
         $emitidas = $historiaClinica->muestras
