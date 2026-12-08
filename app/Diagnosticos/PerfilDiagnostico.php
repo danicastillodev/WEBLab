@@ -10,6 +10,7 @@ use App\Diagnosticos\Bloques\Eliminacion;
 use App\Diagnosticos\Bloques\GeneradorBrucella;
 use App\Diagnosticos\Bloques\GeneradorMuestras;
 use App\Diagnosticos\Bloques\GeneradorSerologia;
+use App\Diagnosticos\Bloques\GeneradorTuberculosis;
 use App\Diagnosticos\Bloques\InformacionAdicional;
 use App\Diagnosticos\Bloques\Observaciones;
 use App\Diagnosticos\Bloques\TitulosHi;
@@ -59,7 +60,7 @@ enum PerfilDiagnostico: string
             self::Bacteriologia => [AislamientoBacteriano::class, Antibiograma::class, Observaciones::class, InformacionAdicional::class],
             self::Virologia => [AislamientoViral::class, TitulosHi::class, Observaciones::class],
             self::Toxicologia => [BetaAgonistas::class, Observaciones::class],
-            self::Tuberculosis => [Observaciones::class],
+            self::Tuberculosis => [GeneradorTuberculosis::class, Observaciones::class],
             self::Recepcion => [Eliminacion::class, Observaciones::class],
         };
 
