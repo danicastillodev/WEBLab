@@ -472,9 +472,9 @@ class DiagnosticoCapturaTest extends TestCase
 
         $this->actingAs($user)->get(route('diagnosticos.edit', $muestra))
             ->assertInertia(fn ($page) => $page
-                ->where('perfil.bloques.1.clave', 'observaciones')
-                ->where('perfil.bloques.1.valor.texto', 'Muestra ligeramente hemolizada.')
-                ->where('perfil.bloques.1.props.maximo', Observaciones::MAXIMO));
+                ->where('perfil.bloques.0.clave', 'observaciones')
+                ->where('perfil.bloques.0.valor.texto', 'Muestra ligeramente hemolizada.')
+                ->where('perfil.bloques.0.props.maximo', Observaciones::MAXIMO));
     }
 
     public function test_las_observaciones_tienen_un_maximo(): void
@@ -663,7 +663,7 @@ class DiagnosticoCapturaTest extends TestCase
     {
         $esperados = [
             'pcr' => ['generador_muestras'],
-            'patologia' => ['hallazgos', 'observaciones', 'informacion_adicional'],
+            'patologia' => ['observaciones', 'informacion_adicional'],
             'bacteriologia' => ['aislamientos', 'antibiograma', 'observaciones', 'informacion_adicional'],
             'virologia' => ['aislamiento_viral', 'titulos_hi', 'observaciones'],
             'toxicologia' => ['beta_agonistas', 'observaciones'],
@@ -679,7 +679,7 @@ class DiagnosticoCapturaTest extends TestCase
         }
     }
 
-    public function test_patologia_emite_sin_muestras_con_hallazgos_y_resultado(): void
+    public function test_patologia_emite_sin_muestras_con_resultado(): void
     {
         $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Patologia]);
         $muestra = $this->analisis();
@@ -688,13 +688,12 @@ class DiagnosticoCapturaTest extends TestCase
             ->put(route('diagnosticos.guardar', $muestra), $this->datos([
                 'accion' => 'emitir',
                 'muestras' => [],
-                'extras' => ['hallazgos' => ['texto' => 'Pulmón con consolidación craneoventral.']],
             ]))
             ->assertSessionHasNoErrors();
 
         $diagnostico = $muestra->fresh()->diagnostico;
         $this->assertSame(Diagnostico::ESTADO_EMITIDO, $diagnostico->estado);
-        $this->assertSame('Pulmón con consolidación craneoventral.', $diagnostico->extras['hallazgos']['texto']);
+        $this->assertArrayNotHasKey('hallazgos', $diagnostico->extras ?? []);
     }
 
     public function test_sin_muestras_no_se_emite_sin_texto_del_resultado(): void
