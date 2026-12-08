@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\EliminaSinAsociaciones;
 use App\Models\Estado;
 use App\Models\HistoriaClinica;
 use App\Models\Municipio;
@@ -18,6 +19,8 @@ use Inertia\Response;
 
 class PropietariosController extends Controller
 {
+    use EliminaSinAsociaciones;
+
     public function index(Request $request): Response
     {
         $filtros = $request->only(['buscar']);
@@ -42,7 +45,7 @@ class PropietariosController extends Controller
             ->withQueryString();
 
         return Inertia::render('Catalogos/Propietarios/Index', [
-            'propietarios' => $propietarios,
+            'propietarios' => $this->conBloqueos($propietarios),
             'filtros' => $filtros,
         ]);
     }
@@ -66,6 +69,18 @@ class PropietariosController extends Controller
         });
 
         return redirect()->route('propietarios.index')->with('success', 'Propietario creado.');
+    }
+
+    public function show(Propietario $propietario): Response
+    {
+        return Inertia::render('Catalogos/Propietarios/Show', [
+            'propietario' => $propietario->load([
+                'direcciones.estado:id,nombre',
+                'direcciones.municipio:id,nombre',
+                'explotaciones' => fn ($q) => $q->orderBy('nombre'),
+            ]),
+            ...$this->detalle($propietario),
+        ]);
     }
 
     public function edit(Propietario $propietario): Response
@@ -112,11 +127,14 @@ class PropietariosController extends Controller
         return redirect()->route('propietarios.index')->with('success', 'Propietario actualizado.');
     }
 
+    /**
+     * Sólo se elimina si ningún registro importante lo usa (ver asociaciones() del modelo).
+     */
     public function destroy(Propietario $propietario): RedirectResponse
     {
-        $propietario->delete();
+        $nombre = trim("{$propietario->nombre} {$propietario->apellidos}");
 
-        return redirect()->route('propietarios.index')->with('success', 'Propietario eliminado.');
+        return $this->eliminarSiEsPosible($propietario, "a \"{$nombre}\"", 'propietarios.index', 'Propietario eliminado.');
     }
 
     /**

@@ -1,15 +1,12 @@
+import AccionesFila from '@/Components/Catalogo/AccionesFila';
+import { filaVer, usePermisos } from '@/Components/Catalogo/catalogo';
+import MensajesFlash from '@/Components/Catalogo/MensajesFlash';
 import BuscadorCatalogo from '@/Components/BuscadorCatalogo';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 
 export default function Index({ tiposMuestra, filtros = {} }) {
-    const { flash } = usePage().props;
-
-    function handleDelete(tipo) {
-        if (confirm(`¿Eliminar el tipo de muestra "${tipo.nombre}"?`)) {
-            router.delete(route('tipos-muestra.destroy', tipo.id));
-        }
-    }
+    const permisos = usePermisos('tipos-muestra');
 
     return (
         <AuthenticatedLayout
@@ -29,11 +26,7 @@ export default function Index({ tiposMuestra, filtros = {} }) {
 
             <div className="py-12">
                 <div className="mx-auto max-w-2xl sm:px-6 lg:px-8">
-                    {flash?.success && (
-                        <div className="mb-4 rounded-md bg-green-50 px-4 py-3 text-sm text-green-700">
-                            {flash.success}
-                        </div>
-                    )}
+                    <MensajesFlash />
 
                     <BuscadorCatalogo
                         ruta="tipos-muestra.index"
@@ -58,21 +51,17 @@ export default function Index({ tiposMuestra, filtros = {} }) {
                                     </tr>
                                 )}
                                 {tiposMuestra.data.map((tipo) => (
-                                    <tr key={tipo.id}>
+                                    <tr key={tipo.id} {...filaVer(route('tipos-muestra.show', tipo.id))}>
                                         <td className="px-6 py-4 text-sm font-medium text-gray-900">{tipo.nombre}</td>
-                                        <td className="px-6 py-4 text-right text-sm">
-                                            <Link
-                                                href={route('tipos-muestra.edit', tipo.id)}
-                                                className="mr-4 text-indigo-600 hover:text-indigo-900"
-                                            >
-                                                Editar
-                                            </Link>
-                                            <button
-                                                onClick={() => handleDelete(tipo)}
-                                                className="text-red-600 hover:text-red-900"
-                                            >
-                                                Eliminar
-                                            </button>
+                                        <td className="px-6 py-3 text-right text-sm">
+                                            <AccionesFila
+                                                verHref={route('tipos-muestra.show', tipo.id)}
+                                                editarHref={route('tipos-muestra.edit', tipo.id)}
+                                                eliminarHref={route('tipos-muestra.destroy', tipo.id)}
+                                                descripcion={`el tipo de muestra "${tipo.nombre}"`}
+                                                bloqueos={tipo.bloqueos_eliminar}
+                                                permisos={permisos}
+                                            />
                                         </td>
                                     </tr>
                                 ))}

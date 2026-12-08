@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\BuscaEnCatalogo;
+use App\Http\Controllers\Concerns\EliminaSinAsociaciones;
 use App\Models\Especie;
 use App\Models\FuncionZootecnica;
 use Illuminate\Http\RedirectResponse;
@@ -13,7 +14,7 @@ use Inertia\Response;
 
 class EspeciesController extends Controller
 {
-    use BuscaEnCatalogo;
+    use BuscaEnCatalogo, EliminaSinAsociaciones;
 
     public function index(Request $request): Response
     {
@@ -25,7 +26,7 @@ class EspeciesController extends Controller
             ->withQueryString();
 
         return Inertia::render('Catalogos/Especies/Index', [
-            'especies' => $especies,
+            'especies' => $this->conBloqueos($especies),
             'filtros' => $filtros,
         ]);
     }
@@ -49,6 +50,17 @@ class EspeciesController extends Controller
         return redirect()->route('especies.index')->with('success', 'Especie creada.');
     }
 
+    public function show(Especie $especie): Response
+    {
+        return Inertia::render('Catalogos/Especies/Show', [
+            'especie' => $especie->load([
+                'razas' => fn ($q) => $q->orderBy('nombre')->select('id', 'nombre', 'especie_id'),
+                'funcionesZootecnicas' => fn ($q) => $q->orderBy('nombre')->select('funcion_zootecnicas.id', 'funcion_zootecnicas.nombre'),
+            ]),
+            ...$this->detalle($especie),
+        ]);
+    }
+
     public function edit(Especie $especie): Response
     {
         return Inertia::render('Catalogos/Especies/Edit', [
@@ -70,11 +82,12 @@ class EspeciesController extends Controller
         return redirect()->route('especies.index')->with('success', 'Especie actualizada.');
     }
 
+    /**
+     * Sólo se elimina si ningún registro importante lo usa (ver asociaciones() del modelo).
+     */
     public function destroy(Especie $especie): RedirectResponse
     {
-        $especie->delete();
-
-        return redirect()->route('especies.index')->with('success', 'Especie eliminada.');
+        return $this->eliminarSiEsPosible($especie, "la especie \"{$especie->nombre}\"", 'especies.index', 'Especie eliminada.');
     }
 
     /**

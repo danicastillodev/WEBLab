@@ -1,6 +1,6 @@
 import EstadoBadge from '@/Components/EstadoBadge';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { EstadoAnalisis } from '../Diagnosticos/_estados';
 import { formatFechaHora } from '@/utils/fechas';
 
@@ -113,29 +113,56 @@ export default function Show({ historia }) {
     const tieneResultados = muestras.some((m) => m.diagnostico?.estado === 'emitido');
     const respuestas = historia.respuestas ?? [];
 
+    // Las mismas opciones que el renglón del listado. Editar y cancelar solo
+    // se ofrecen con permiso de editar y si la historia no está cancelada.
+    const { auth } = usePage().props;
+    const puedeEditar = !!auth?.permisos?.['historias-clinicas']?.editar;
+    const vigente = historia.estado !== 'cancelada';
+
+    function cancelar() {
+        if (confirm('¿Cancelar esta historia clínica?')) {
+            router.patch(route('historias-clinicas.cancelar', historia.id));
+        }
+    }
+
     return (
         <AuthenticatedLayout
             header={
-                <div className="flex items-center justify-between">
-                    <h2 className="text-xl font-semibold leading-tight text-gray-800">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="whitespace-nowrap text-xl font-semibold leading-tight text-gray-800">
                         Historia clínica #{historia.numero_caso}
                     </h2>
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
                         <EstadoBadge estado={historia.estado} />
                         {tieneResultados && (
-                            <a
+                            <Link
                                 href={route('historias-clinicas.resultados', historia.id)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="rounded-md border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                                className="whitespace-nowrap rounded-md border border-green-300 px-3 py-2 text-sm text-green-700 hover:bg-green-50"
                             >
                                 Imprimir resultados
-                            </a>
+                            </Link>
                         )}
-                        {historia.estado !== 'cancelada' && (
+                        <a
+                            href={route('historias-clinicas.ticket', historia.id)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="whitespace-nowrap rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                        >
+                            Imprimir ticket
+                        </a>
+                        {vigente && puedeEditar && (
+                            <button
+                                type="button"
+                                onClick={cancelar}
+                                className="whitespace-nowrap rounded-md border border-red-300 px-3 py-2 text-sm text-red-700 hover:bg-red-50"
+                            >
+                                Cancelar
+                            </button>
+                        )}
+                        {vigente && puedeEditar && (
                             <Link
                                 href={route('historias-clinicas.edit', historia.id)}
-                                className="rounded-md bg-brand px-4 py-2 text-sm text-white hover:bg-brand-hover"
+                                className="whitespace-nowrap rounded-md bg-brand px-3 py-2 text-sm text-white hover:bg-brand-hover"
                             >
                                 Editar
                             </Link>

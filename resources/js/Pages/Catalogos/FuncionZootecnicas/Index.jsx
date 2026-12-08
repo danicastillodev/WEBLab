@@ -1,9 +1,12 @@
+import AccionesFila from '@/Components/Catalogo/AccionesFila';
+import { filaVer, usePermisos } from '@/Components/Catalogo/catalogo';
+import MensajesFlash from '@/Components/Catalogo/MensajesFlash';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
 export default function Index({ funciones, buscar }) {
-    const { flash } = usePage().props;
+    const permisos = usePermisos('funcion-zootecnicas');
     const [texto, setTexto] = useState(buscar ?? '');
 
     // Filtra en el servidor un momento después de dejar de teclear.
@@ -14,12 +17,6 @@ export default function Index({ funciones, buscar }) {
         }, 300);
         return () => clearTimeout(t);
     }, [texto]);
-
-    function handleDelete(funcion) {
-        if (confirm(`¿Eliminar "${funcion.nombre}"?`)) {
-            router.delete(route('funcion-zootecnicas.destroy', funcion.id));
-        }
-    }
 
     return (
         <AuthenticatedLayout
@@ -39,11 +36,7 @@ export default function Index({ funciones, buscar }) {
 
             <div className="py-12">
                 <div className="mx-auto max-w-4xl sm:px-6 lg:px-8">
-                    {flash?.success && (
-                        <div className="mb-4 rounded-md bg-green-50 px-4 py-3 text-sm text-green-700">
-                            {flash.success}
-                        </div>
-                    )}
+                    <MensajesFlash />
 
                     <input
                         type="search"
@@ -71,7 +64,7 @@ export default function Index({ funciones, buscar }) {
                                     </tr>
                                 )}
                                 {funciones.data.map((funcion) => (
-                                    <tr key={funcion.id}>
+                                    <tr key={funcion.id} {...filaVer(route('funcion-zootecnicas.show', funcion.id))}>
                                         <td className="px-6 py-4 text-sm font-medium text-gray-900">{funcion.nombre}</td>
                                         <td className="px-6 py-4 text-sm text-gray-500">
                                             {funcion.especies.length === 0 ? '—' : (
@@ -82,19 +75,15 @@ export default function Index({ funciones, buscar }) {
                                                 </div>
                                             )}
                                         </td>
-                                        <td className="px-6 py-4 text-right text-sm">
-                                            <Link
-                                                href={route('funcion-zootecnicas.edit', funcion.id)}
-                                                className="mr-4 text-indigo-600 hover:text-indigo-900"
-                                            >
-                                                Editar
-                                            </Link>
-                                            <button
-                                                onClick={() => handleDelete(funcion)}
-                                                className="text-red-600 hover:text-red-900"
-                                            >
-                                                Eliminar
-                                            </button>
+                                        <td className="px-6 py-3 text-right text-sm">
+                                            <AccionesFila
+                                                verHref={route('funcion-zootecnicas.show', funcion.id)}
+                                                editarHref={route('funcion-zootecnicas.edit', funcion.id)}
+                                                eliminarHref={route('funcion-zootecnicas.destroy', funcion.id)}
+                                                descripcion={`"${funcion.nombre}"`}
+                                                bloqueos={funcion.bloqueos_eliminar}
+                                                permisos={permisos}
+                                            />
                                         </td>
                                     </tr>
                                 ))}

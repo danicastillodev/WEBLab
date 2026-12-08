@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\TieneAsociaciones;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Prueba extends Model
 {
+    use TieneAsociaciones;
+
     protected $fillable = ['nombre', 'especie_id', 'producto_id'];
 
     public function especie(): BelongsTo
@@ -23,5 +26,12 @@ class Prueba extends Model
     public function tiposMuestra(): HasMany
     {
         return $this->hasMany(TipoMuestra::class);
+    }
+
+    protected function asociaciones(): array
+    {
+        return [
+            'Muestras' => Muestra::where('prueba_id', $this->id),
+        ];
     }
 }

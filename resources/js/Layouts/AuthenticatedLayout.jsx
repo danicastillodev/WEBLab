@@ -2,8 +2,8 @@ import ApplicationLogo from '@/Components/ApplicationLogo';
 import Avatar from '@/Components/Avatar';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink';
 import SelectorTema from '@/Components/SelectorTema';
-import { Link, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { useEffect, useRef, useState } from 'react';
 import {
     AdjustmentsHorizontalIcon, ArrowRightStartOnRectangleIcon, ArrowsRightLeftIcon, ArrowUturnLeftIcon,
     BanknotesIcon, BeakerIcon, BellAlertIcon, BookOpenIcon, BriefcaseIcon, BuildingLibraryIcon,
@@ -13,7 +13,7 @@ import {
     EyeDropperIcon, FingerPrintIcon, GlobeAltIcon, HomeIcon, IdentificationIcon, KeyIcon, ListBulletIcon,
     MapIcon, PlusCircleIcon, PresentationChartBarIcon, QuestionMarkCircleIcon, ReceiptPercentIcon,
     ReceiptRefundIcon, ScaleIcon, ShieldCheckIcon, Squares2X2Icon, SwatchIcon, TagIcon, UserCircleIcon,
-    UserGroupIcon, UserIcon, UserPlusIcon, UsersIcon,
+    MagnifyingGlassIcon, UserGroupIcon, UserIcon, UserPlusIcon, UsersIcon, XMarkIcon,
 } from '@heroicons/react/24/outline';
 
 // Color de acento de cada sección del menú. Las clases van completas para
@@ -31,6 +31,72 @@ const ACENTOS = {
 
 const acentoDe = (nombre) => ACENTOS[nombre] ?? ACENTOS.indigo;
 
+// Texto en minúsculas y sin acentos, para que "diagnostico" encuentre
+// "Diagnósticos" y "AREAS" encuentre "Catálogo de Áreas".
+const normalizar = (texto) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+const esMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+
+// Campo de búsqueda del menú. Con Ctrl+K / ⌘K o "/" se enfoca desde
+// cualquier parte; las flechas mueven la selección, Enter abre la opción
+// resaltada y Escape limpia la búsqueda.
+function BuscadorMenu({ valor, onCambio, onTecla, atajo = false, className = '' }) {
+    const campo = useRef(null);
+
+    useEffect(() => {
+        if (!atajo) return undefined;
+        const alPresionar = (e) => {
+            const escribiendo = e.target.closest?.('input, textarea, select, [contenteditable="true"]');
+            if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !escribiendo)) {
+                e.preventDefault();
+                campo.current?.focus();
+                campo.current?.select();
+            }
+        };
+        window.addEventListener('keydown', alPresionar);
+        return () => window.removeEventListener('keydown', alPresionar);
+    }, [atajo]);
+
+    return (
+        <div className={`relative ${className}`}>
+            <MagnifyingGlassIcon className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+            <input
+                ref={campo}
+                type="search"
+                value={valor}
+                onChange={(e) => onCambio(e.target.value)}
+                onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                        if (valor) onCambio('');
+                        else e.currentTarget.blur();
+                        e.preventDefault();
+                        return;
+                    }
+                    onTecla?.(e);
+                }}
+                placeholder="Buscar en el menú…"
+                aria-label="Buscar opciones del menú"
+                autoComplete="off"
+                className="w-full rounded-lg border-gray-200 bg-gray-50 py-1.5 pl-8 pr-12 text-sm text-gray-700 placeholder:text-gray-400 focus:border-indigo-400 focus:bg-white focus:ring-indigo-400 [&::-webkit-search-cancel-button]:hidden"
+            />
+            {valor ? (
+                <button
+                    type="button"
+                    onClick={() => { onCambio(''); campo.current?.focus(); }}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                    aria-label="Limpiar búsqueda"
+                >
+                    <XMarkIcon className="h-4 w-4" />
+                </button>
+            ) : atajo && (
+                <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-gray-200 bg-white px-1.5 py-0.5 font-sans text-[10px] font-medium text-gray-400">
+                    {esMac ? '⌘K' : 'Ctrl K'}
+                </kbd>
+            )}
+        </div>
+    );
+}
+
 // Icono de línea del menú; crece un poco al pasar el cursor por su enlace.
 function Icono({ icono: Componente, className = '' }) {
     if (!Componente) return null;
@@ -39,7 +105,7 @@ function Icono({ icono: Componente, className = '' }) {
 
 // Enlace del menú lateral (escritorio) con el acento de su sección. Los
 // enlaces pendientes no navegan y llevan la insignia "Próx.".
-function EnlaceMenu({ href = '#', activo = false, acento, icono, pendiente = false, insignia, children, ...props }) {
+function EnlaceMenu({ href = '#', activo = false, acento, icono, pendiente = false, insignia, resaltado = false, children, ...props }) {
     const a = acentoDe(acento);
     const estado = pendiente
         ? 'font-medium text-amber-700/70 hover:bg-amber-50/60 hover:text-amber-700'
@@ -52,7 +118,8 @@ function EnlaceMenu({ href = '#', activo = false, acento, icono, pendiente = fal
             href={href}
             onClick={pendiente ? (e) => e.preventDefault() : undefined}
             {...props}
-            className={`group relative flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-sm transition duration-150 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${estado}`}
+            data-resaltado={resaltado || undefined}
+            className={`group relative flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-sm transition duration-150 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${estado} ${resaltado ? 'bg-gray-100 ring-2 ring-indigo-300' : ''}`}
         >
             {activo && <span className={`absolute -left-[13px] top-1/2 h-5 w-1 -translate-y-1/2 rounded-full ${a.barra}`} aria-hidden="true" />}
             <Icono icono={icono} className={activo ? a.icono : pendiente ? '' : `text-gray-400 ${a.hover}`} />
@@ -92,6 +159,7 @@ export default function AuthenticatedLayout({ header, children }) {
             acento: 'violet',
             icono: Cog6ToothIcon,
             etiqueta: 'Configuración General',
+            sinonimos: 'ajustes sistema',
             activo: actual('areas.*', 'datos-generales.*', 'parametros-operacion.*', 'mantenimiento-base-datos.*', 'servicios.*', 'normas.*'),
             enlaces: [
                 enlace('Datos generales', 'datos-generales.edit', actual('datos-generales.*'), puedeVer('datos-generales'), BuildingOffice2Icon),
@@ -107,6 +175,7 @@ export default function AuthenticatedLayout({ header, children }) {
             acento: 'sky',
             icono: ClipboardDocumentListIcon,
             etiqueta: 'Historias Clínicas',
+            sinonimos: 'expediente paciente animal muestra',
             activo: actual('historias-clinicas.*', 'cuestionario.*'),
             enlaces: [
                 enlace('Listado de historias clínicas', 'historias-clinicas.index', actual('historias-clinicas.index'), puedeVer('historias-clinicas'), ListBulletIcon),
@@ -119,6 +188,7 @@ export default function AuthenticatedLayout({ header, children }) {
             acento: 'emerald',
             icono: BeakerIcon,
             etiqueta: 'Diagnósticos',
+            sinonimos: 'resultados analisis',
             activo: actual('diagnosticos.*'),
             enlaces: [
                 enlace('Listado de diagnósticos', 'diagnosticos.index', actual('diagnosticos.index'), puedeAlguno(
@@ -132,6 +202,7 @@ export default function AuthenticatedLayout({ header, children }) {
             acento: 'amber',
             icono: BanknotesIcon,
             etiqueta: 'Notas de pago',
+            sinonimos: 'facturacion factura cobro pagos',
             activo: actual('productos.*', 'notas-pago.*', 'notas-abono.*', 'clientes.*'),
             enlaces: [
                 enlace('Nueva nota de pago', 'notas-pago.create', actual('notas-pago.create'), puedeGranular('facturacion.agregar_facturas'), DocumentPlusIcon),
@@ -191,6 +262,7 @@ export default function AuthenticatedLayout({ header, children }) {
             acento: 'rose',
             icono: ShieldCheckIcon,
             etiqueta: 'Seguridad',
+            sinonimos: 'permisos acceso contraseña',
             activo: actual('users.*', 'roles.*', 'datos-personales.*'),
             enlaces: [
                 enlace('Datos personales', 'datos-personales.edit', actual('datos-personales.*'), true, IdentificationIcon),
@@ -210,6 +282,54 @@ export default function AuthenticatedLayout({ header, children }) {
         Object.fromEntries(grupos.map((g) => [g.clave, g.activo])),
     );
     const alternar = (clave) => setAbiertos((a) => ({ ...a, [clave]: !a[clave] }));
+
+    // Búsqueda en el menú: cada palabra escrita debe aparecer en la opción
+    // o en el nombre (o sinónimos) de su sección. Mientras hay búsqueda, las
+    // secciones con resultados se muestran desplegadas.
+    const [busqueda, setBusqueda] = useState('');
+    const [seleccion, setSeleccion] = useState(0);
+    const terminos = normalizar(busqueda).split(/\s+/).filter(Boolean);
+    const buscando = terminos.length > 0;
+    const coincide = (...textos) => {
+        const texto = normalizar(textos.filter(Boolean).join(' '));
+        return terminos.every((t) => texto.includes(t));
+    };
+    const inicioVisible = !buscando || coincide('Inicio', 'tablero principal dashboard');
+    const gruposVisibles = buscando
+        ? grupos
+            .map((g) => ({ ...g, enlaces: g.enlaces.filter((e) => coincide(e.etiqueta, g.etiqueta, g.sinonimos)) }))
+            .filter((g) => g.enlaces.length > 0)
+        : grupos;
+
+    // Opciones navegables con el teclado (los pendientes no llevan a nada).
+    const navegables = buscando
+        ? [
+            ...(inicioVisible ? [{ etiqueta: 'Inicio', href: route('dashboard') }] : []),
+            ...gruposVisibles.flatMap((g) => g.enlaces.filter((e) => !e.pendiente)),
+        ]
+        : [];
+    const resaltado = navegables[Math.min(seleccion, navegables.length - 1)];
+    const estaResaltado = (e) => buscando && resaltado?.href === e.href && resaltado?.etiqueta === e.etiqueta;
+
+    const cambiarBusqueda = (valor) => { setBusqueda(valor); setSeleccion(0); };
+    const teclaBusqueda = (e) => {
+        if (!navegables.length) return;
+        if (e.key === 'ArrowDown') { e.preventDefault(); setSeleccion((i) => (Math.min(i, navegables.length - 1) + 1) % navegables.length); }
+        if (e.key === 'ArrowUp') { e.preventDefault(); setSeleccion((i) => (Math.min(i, navegables.length - 1) - 1 + navegables.length) % navegables.length); }
+        if (e.key === 'Enter') { e.preventDefault(); router.visit(resaltado.href); }
+    };
+
+    // Mantiene a la vista la opción resaltada al moverse con las flechas.
+    const nav = useRef(null);
+    useEffect(() => {
+        nav.current?.querySelector('[data-resaltado]')?.scrollIntoView({ block: 'nearest' });
+    }, [seleccion, busqueda]);
+
+    const sinResultados = buscando && !inicioVisible && gruposVisibles.length === 0 && (
+        <p className="px-3 py-6 text-center text-sm text-gray-500">
+            No hay opciones que coincidan con «{busqueda.trim()}».
+        </p>
+    );
 
     const chevron = (open) => (
         <svg
@@ -248,7 +368,7 @@ export default function AuthenticatedLayout({ header, children }) {
         <button
             type="button"
             onClick={() => alternar(grupo.clave)}
-            aria-expanded={!!abiertos[grupo.clave]}
+            aria-expanded={buscando || !!abiertos[grupo.clave]}
             className={`group flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-sm font-semibold transition duration-150 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
                 grupo.activo ? 'text-gray-900' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
             }`}
@@ -258,7 +378,7 @@ export default function AuthenticatedLayout({ header, children }) {
                 {grupo.etiqueta}
                 {grupo.pendiente && insigniaPendiente}
             </span>
-            {chevron(abiertos[grupo.clave])}
+            {chevron(buscando || abiertos[grupo.clave])}
         </button>
     );
 
@@ -268,7 +388,7 @@ export default function AuthenticatedLayout({ header, children }) {
             href={e.href ?? '#'}
             active={!!e.activo}
             onClick={e.pendiente ? (ev) => ev.preventDefault() : undefined}
-            className={`group ${e.pendiente ? '!text-amber-700/70' : ''}`}
+            className={`group ${e.pendiente ? '!text-amber-700/70' : ''} ${estaResaltado(e) ? 'bg-gray-100' : ''}`}
         >
             <span className="flex w-full items-center justify-between">
                 <span className="flex items-center gap-2">
@@ -305,22 +425,32 @@ export default function AuthenticatedLayout({ header, children }) {
                     </Link>
                 </div>
 
-                {/* Nav links */}
-                <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-                    <Link
-                        href={route('dashboard')}
-                        className={`group flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm font-semibold transition duration-150 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
-                            route().current('dashboard') ? 'text-gray-900' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                        }`}
-                    >
-                        {ficha(HomeIcon, 'indigo', route().current('dashboard'))}
-                        Inicio
-                    </Link>
+                {/* Buscador del menú */}
+                <div className="border-b border-gray-100 px-3 py-3">
+                    <BuscadorMenu valor={busqueda} onCambio={cambiarBusqueda} onTecla={teclaBusqueda} atajo />
+                </div>
 
-                    {grupos.map((grupo) => (
+                {/* Nav links */}
+                <nav ref={nav} className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+                    {inicioVisible && (
+                        <Link
+                            href={route('dashboard')}
+                            data-resaltado={estaResaltado({ etiqueta: 'Inicio', href: route('dashboard') }) || undefined}
+                            className={`group flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm font-semibold transition duration-150 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
+                                route().current('dashboard') ? 'text-gray-900' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                            } ${estaResaltado({ etiqueta: 'Inicio', href: route('dashboard') }) ? 'bg-gray-100 ring-2 ring-indigo-300' : ''}`}
+                        >
+                            {ficha(HomeIcon, 'indigo', route().current('dashboard'))}
+                            Inicio
+                        </Link>
+                    )}
+
+                    {sinResultados}
+
+                    {gruposVisibles.map((grupo) => (
                         <div key={grupo.clave}>
                             {botonGrupo(grupo)}
-                            {abiertos[grupo.clave] && (
+                            {(buscando || abiertos[grupo.clave]) && (
                                 <div className="mb-1 ms-[1.4rem] mt-1 flex flex-col space-y-0.5 border-l border-gray-200 ps-3 motion-safe:animate-desplegar">
                                     {grupo.enlaces.map((e) => (
                                         <EnlaceMenu
@@ -331,6 +461,7 @@ export default function AuthenticatedLayout({ header, children }) {
                                             acento={grupo.acento}
                                             icono={e.icono}
                                             insignia={insigniaPendiente}
+                                            resaltado={estaResaltado(e)}
                                         >
                                             {e.etiqueta}
                                         </EnlaceMenu>
@@ -389,13 +520,17 @@ export default function AuthenticatedLayout({ header, children }) {
                 {showingNavigationDropdown && (
                     <div className="bg-white sm:hidden">
                         <div className="space-y-1 pb-3 pt-2">
-                            <ResponsiveNavLink href={route('dashboard')} active={route().current('dashboard')} className="group">
-                                <span className="flex items-center gap-2">
-                                    <Icono icono={HomeIcon} className="text-indigo-500" />
-                                    Inicio
-                                </span>
-                            </ResponsiveNavLink>
-                            {grupos.map((grupo) => (
+                            <BuscadorMenu valor={busqueda} onCambio={cambiarBusqueda} onTecla={teclaBusqueda} className="mx-4 mb-2" />
+                            {inicioVisible && (
+                                <ResponsiveNavLink href={route('dashboard')} active={route().current('dashboard')} className="group">
+                                    <span className="flex items-center gap-2">
+                                        <Icono icono={HomeIcon} className="text-indigo-500" />
+                                        Inicio
+                                    </span>
+                                </ResponsiveNavLink>
+                            )}
+                            {sinResultados}
+                            {gruposVisibles.map((grupo) => (
                                 <div key={grupo.clave} className="space-y-1">
                                     <div className="flex items-center gap-2 px-4 pb-1 pt-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
                                         {ficha(grupo.icono, grupo.acento, grupo.activo, 'h-6 w-6')}

@@ -33,8 +33,7 @@ class AreasTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->where('areas.0.nombre', 'Bacteriología')
                 ->where('areas.0.users_count', 1)
-                ->where('areas.0.users.0.name', 'Ana Ruiz')
-                ->has('usuarios'));
+                ->where('areas.0.users.0.name', 'Ana Ruiz'));
     }
 
     public function test_agrega_un_usuario_al_area(): void
@@ -44,7 +43,7 @@ class AreasTest extends TestCase
 
         $this->actingAs($this->admin())
             ->post(route('areas.usuarios.store', $area->id), ['user_id' => $ana->id])
-            ->assertRedirect(route('areas.index'));
+            ->assertRedirect(route('areas.show', $area->id));
 
         $this->assertDatabaseHas('area_user', [
             'area_id' => $area->id,
@@ -90,7 +89,7 @@ class AreasTest extends TestCase
 
         $this->actingAs($this->admin())
             ->delete(route('areas.usuarios.destroy', [$area->id, $ana->id]))
-            ->assertRedirect(route('areas.index'));
+            ->assertRedirect(route('areas.show', $area->id));
 
         $this->assertDatabaseMissing('area_user', [
             'area_id' => $area->id,

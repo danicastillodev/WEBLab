@@ -1,15 +1,12 @@
+import AccionesFila from '@/Components/Catalogo/AccionesFila';
+import { filaVer, usePermisos } from '@/Components/Catalogo/catalogo';
+import MensajesFlash from '@/Components/Catalogo/MensajesFlash';
 import BuscadorCatalogo from '@/Components/BuscadorCatalogo';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 
 export default function Index({ metodos, filtros = {} }) {
-    const { flash } = usePage().props;
-
-    function handleDelete(metodo) {
-        if (confirm(`¿Eliminar el método "${metodo.nombre}"?`)) {
-            router.delete(route('metodos.destroy', metodo.id));
-        }
-    }
+    const permisos = usePermisos('metodos');
 
     return (
         <AuthenticatedLayout
@@ -29,11 +26,7 @@ export default function Index({ metodos, filtros = {} }) {
 
             <div className="py-12">
                 <div className="mx-auto max-w-2xl sm:px-6 lg:px-8">
-                    {flash?.success && (
-                        <div className="mb-4 rounded-md bg-green-50 px-4 py-3 text-sm text-green-700">
-                            {flash.success}
-                        </div>
-                    )}
+                    <MensajesFlash />
 
                     <BuscadorCatalogo
                         ruta="metodos.index"
@@ -58,21 +51,17 @@ export default function Index({ metodos, filtros = {} }) {
                                     </tr>
                                 )}
                                 {metodos.data.map((metodo) => (
-                                    <tr key={metodo.id}>
+                                    <tr key={metodo.id} {...filaVer(route('metodos.show', metodo.id))}>
                                         <td className="px-6 py-4 text-sm font-medium text-gray-900">{metodo.nombre}</td>
-                                        <td className="px-6 py-4 text-right text-sm">
-                                            <Link
-                                                href={route('metodos.edit', metodo.id)}
-                                                className="mr-4 text-indigo-600 hover:text-indigo-900"
-                                            >
-                                                Editar
-                                            </Link>
-                                            <button
-                                                onClick={() => handleDelete(metodo)}
-                                                className="text-red-600 hover:text-red-900"
-                                            >
-                                                Eliminar
-                                            </button>
+                                        <td className="px-6 py-3 text-right text-sm">
+                                            <AccionesFila
+                                                verHref={route('metodos.show', metodo.id)}
+                                                editarHref={route('metodos.edit', metodo.id)}
+                                                eliminarHref={route('metodos.destroy', metodo.id)}
+                                                descripcion={`el método "${metodo.nombre}"`}
+                                                bloqueos={metodo.bloqueos_eliminar}
+                                                permisos={permisos}
+                                            />
                                         </td>
                                     </tr>
                                 ))}

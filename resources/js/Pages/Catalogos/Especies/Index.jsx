@@ -1,15 +1,12 @@
+import AccionesFila from '@/Components/Catalogo/AccionesFila';
+import { filaVer, usePermisos } from '@/Components/Catalogo/catalogo';
+import MensajesFlash from '@/Components/Catalogo/MensajesFlash';
 import BuscadorCatalogo from '@/Components/BuscadorCatalogo';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 
 export default function Index({ especies, filtros = {} }) {
-    const { flash } = usePage().props;
-
-    function handleDelete(especie) {
-        if (confirm(`¿Eliminar la especie "${especie.nombre}"?`)) {
-            router.delete(route('especies.destroy', especie.id));
-        }
-    }
+    const permisos = usePermisos('especies');
 
     return (
         <AuthenticatedLayout
@@ -29,11 +26,7 @@ export default function Index({ especies, filtros = {} }) {
 
             <div className="py-12">
                 <div className="mx-auto max-w-2xl sm:px-6 lg:px-8">
-                    {flash?.success && (
-                        <div className="mb-4 rounded-md bg-green-50 px-4 py-3 text-sm text-green-700">
-                            {flash.success}
-                        </div>
-                    )}
+                    <MensajesFlash />
 
                     <BuscadorCatalogo
                         ruta="especies.index"
@@ -59,22 +52,18 @@ export default function Index({ especies, filtros = {} }) {
                                     </tr>
                                 )}
                                 {especies.data.map((especie) => (
-                                    <tr key={especie.id}>
+                                    <tr key={especie.id} {...filaVer(route('especies.show', especie.id))}>
                                         <td className="px-6 py-4 text-sm font-medium text-gray-900">{especie.nombre}</td>
                                         <td className="px-6 py-4 text-sm text-gray-500">{especie.funciones_zootecnicas_count}</td>
-                                        <td className="px-6 py-4 text-right text-sm">
-                                            <Link
-                                                href={route('especies.edit', especie.id)}
-                                                className="mr-4 text-indigo-600 hover:text-indigo-900"
-                                            >
-                                                Editar
-                                            </Link>
-                                            <button
-                                                onClick={() => handleDelete(especie)}
-                                                className="text-red-600 hover:text-red-900"
-                                            >
-                                                Eliminar
-                                            </button>
+                                        <td className="px-6 py-3 text-right text-sm">
+                                            <AccionesFila
+                                                verHref={route('especies.show', especie.id)}
+                                                editarHref={route('especies.edit', especie.id)}
+                                                eliminarHref={route('especies.destroy', especie.id)}
+                                                descripcion={`la especie "${especie.nombre}"`}
+                                                bloqueos={especie.bloqueos_eliminar}
+                                                permisos={permisos}
+                                            />
                                         </td>
                                     </tr>
                                 ))}

@@ -1,9 +1,13 @@
+import AccionesFila, { BotonIcono } from '@/Components/Catalogo/AccionesFila';
+import { filaVer, usePermisos } from '@/Components/Catalogo/catalogo';
+import MensajesFlash from '@/Components/Catalogo/MensajesFlash';
+import { CheckCircleIcon, NoSymbolIcon } from '@heroicons/react/24/outline';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 
 export default function Index({ servicios, areas, metodos, filtros }) {
-    const { flash } = usePage().props;
+    const permisos = usePermisos('servicios');
 
     const [form, setForm] = useState({
         buscar: filtros.buscar ?? '',
@@ -61,11 +65,7 @@ export default function Index({ servicios, areas, metodos, filtros }) {
 
             <div className="py-12">
                 <div className="mx-auto max-w-6xl sm:px-6 lg:px-8">
-                    {flash?.success && (
-                        <div className="mb-4 rounded-md bg-green-50 px-4 py-3 text-sm text-green-700">
-                            {flash.success}
-                        </div>
-                    )}
+                    <MensajesFlash />
 
                     <form onSubmit={buscar} className="mb-4 rounded-lg bg-white p-4 shadow-sm">
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -147,7 +147,7 @@ export default function Index({ servicios, areas, metodos, filtros }) {
                                     </tr>
                                 )}
                                 {servicios.data.map((servicio) => (
-                                    <tr key={servicio.id}>
+                                    <tr key={servicio.id} {...filaVer(route('servicios.show', servicio.id))}>
                                         <td className="px-6 py-4 text-sm text-gray-500">{servicio.numero}</td>
                                         <td className="px-6 py-4 font-mono text-sm font-medium text-gray-900">{servicio.clave}</td>
                                         <td className="px-6 py-4 text-sm text-gray-500">{servicio.siglas ?? '—'}</td>
@@ -159,19 +159,24 @@ export default function Index({ servicios, areas, metodos, filtros }) {
                                                 {servicio.activo ? 'Activo' : 'Inactivo'}
                                             </span>
                                         </td>
-                                        <td className="px-6 py-4 text-right text-sm">
-                                            <Link
-                                                href={route('servicios.edit', servicio.id)}
-                                                className="mr-4 text-indigo-600 hover:text-indigo-900"
+                                        <td className="px-6 py-3 text-right text-sm">
+                                            <AccionesFila
+                                                verHref={route('servicios.show', servicio.id)}
+                                                editarHref={route('servicios.edit', servicio.id)}
+                                                eliminarHref={route('servicios.destroy', servicio.id)}
+                                                descripcion={`el análisis "${servicio.clave}"`}
+                                                bloqueos={servicio.bloqueos_eliminar}
+                                                permisos={permisos}
                                             >
-                                                Editar
-                                            </Link>
-                                            <button
-                                                onClick={() => toggleActivo(servicio)}
-                                                className={servicio.activo ? 'text-amber-600 hover:text-amber-800' : 'text-green-600 hover:text-green-800'}
-                                            >
-                                                {servicio.activo ? 'Desactivar' : 'Activar'}
-                                            </button>
+                                                {permisos.editar && (
+                                                    <BotonIcono
+                                                        icono={servicio.activo ? NoSymbolIcon : CheckCircleIcon}
+                                                        titulo={servicio.activo ? 'Desactivar' : 'Activar'}
+                                                        onClick={() => toggleActivo(servicio)}
+                                                        className={servicio.activo ? 'text-amber-600 hover:bg-amber-50 hover:text-amber-800' : 'text-green-600 hover:bg-green-50 hover:text-green-800'}
+                                                    />
+                                                )}
+                                            </AccionesFila>
                                         </td>
                                     </tr>
                                 ))}

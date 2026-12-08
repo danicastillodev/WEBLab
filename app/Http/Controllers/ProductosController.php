@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\EliminaSinAsociaciones;
 use App\Models\Producto;
 use App\Models\Servicio;
 use Illuminate\Http\RedirectResponse;
@@ -12,6 +13,8 @@ use Inertia\Response;
 
 class ProductosController extends Controller
 {
+    use EliminaSinAsociaciones;
+
     public function index(Request $request): Response
     {
         $filtros = $request->only(['buscar', 'servicio_id', 'activo']);
@@ -25,7 +28,7 @@ class ProductosController extends Controller
             ->withQueryString();
 
         return Inertia::render('Catalogos/Productos/Index', [
-            'productos' => $productos,
+            'productos' => $this->conBloqueos($productos),
             'servicios' => Servicio::orderBy('descripcion')->get(['id', 'clave', 'descripcion']),
             'filtros' => $filtros,
         ]);
@@ -45,6 +48,14 @@ class ProductosController extends Controller
         return redirect()->route('productos.index')->with('success', 'Producto creado.');
     }
 
+    public function show(Producto $producto): Response
+    {
+        return Inertia::render('Catalogos/Productos/Show', [
+            'producto' => $producto->load('servicio:id,clave,descripcion'),
+            ...$this->detalle($producto),
+        ]);
+    }
+
     public function edit(Producto $producto): Response
     {
         return Inertia::render('Catalogos/Productos/Edit', [
@@ -58,6 +69,14 @@ class ProductosController extends Controller
         $producto->update($this->validado($request));
 
         return redirect()->route('productos.index')->with('success', 'Producto actualizado.');
+    }
+
+    /**
+     * Sólo se elimina si ningún registro importante lo usa (ver asociaciones() del modelo).
+     */
+    public function destroy(Producto $producto): RedirectResponse
+    {
+        return $this->eliminarSiEsPosible($producto, "el producto \"{$producto->nombre}\"", 'productos.index', 'Producto eliminado.');
     }
 
     private function validado(Request $request): array

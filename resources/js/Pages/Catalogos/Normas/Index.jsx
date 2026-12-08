@@ -1,9 +1,13 @@
+import AccionesFila, { BotonIcono } from '@/Components/Catalogo/AccionesFila';
+import { filaVer, usePermisos } from '@/Components/Catalogo/catalogo';
+import MensajesFlash from '@/Components/Catalogo/MensajesFlash';
+import { CheckCircleIcon, NoSymbolIcon } from '@heroicons/react/24/outline';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 
 export default function Index({ normas, filtros = {} }) {
-    const { flash } = usePage().props;
+    const permisos = usePermisos('normas');
 
     const [form, setForm] = useState({
         buscar: filtros.buscar ?? '',
@@ -29,11 +33,6 @@ export default function Index({ normas, filtros = {} }) {
         }
     }
 
-    function eliminar(norma) {
-        if (confirm(`¿Eliminar la norma "${norma.nombre}"?`)) {
-            router.delete(route('normas.destroy', norma.id), { preserveScroll: true });
-        }
-    }
 
     const inputClass = 'block w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm shadow-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand';
 
@@ -55,12 +54,7 @@ export default function Index({ normas, filtros = {} }) {
 
             <div className="py-12">
                 <div className="mx-auto max-w-5xl sm:px-6 lg:px-8">
-                    {flash?.success && (
-                        <div className="mb-4 rounded-md bg-green-50 px-4 py-3 text-sm text-green-700">{flash.success}</div>
-                    )}
-                    {flash?.error && (
-                        <div className="mb-4 rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">{flash.error}</div>
-                    )}
+                    <MensajesFlash />
 
                     <form onSubmit={buscar} className="mb-4 rounded-lg bg-white p-4 shadow-sm">
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
@@ -123,7 +117,7 @@ export default function Index({ normas, filtros = {} }) {
                                     </tr>
                                 )}
                                 {normas.data.map((norma) => (
-                                    <tr key={norma.id}>
+                                    <tr key={norma.id} {...filaVer(route('normas.show', norma.id))}>
                                         <td className="px-6 py-4 text-sm font-medium text-gray-900">{norma.nombre}</td>
                                         <td className="max-w-md px-6 py-4 text-sm text-gray-600">
                                             <p className="line-clamp-2" title={norma.descripcion ?? ''}>{norma.descripcion || '—'}</p>
@@ -134,28 +128,24 @@ export default function Index({ normas, filtros = {} }) {
                                                 {norma.activo ? 'Activa' : 'Inactiva'}
                                             </span>
                                         </td>
-                                        <td className="whitespace-nowrap px-6 py-4 text-right text-sm">
-                                            <Link href={route('normas.edit', norma.id)} className="mr-4 text-indigo-600 hover:text-indigo-900">
-                                                Editar
-                                            </Link>
-                                            <button
-                                                onClick={() => toggleActivo(norma)}
-                                                className={`mr-4 ${norma.activo ? 'text-amber-600 hover:text-amber-800' : 'text-green-600 hover:text-green-800'}`}
+                                        <td className="px-6 py-3 text-right text-sm">
+                                            <AccionesFila
+                                                verHref={route('normas.show', norma.id)}
+                                                editarHref={route('normas.edit', norma.id)}
+                                                eliminarHref={route('normas.destroy', norma.id)}
+                                                descripcion={`la norma "${norma.nombre}"`}
+                                                bloqueos={norma.bloqueos_eliminar}
+                                                permisos={permisos}
                                             >
-                                                {norma.activo ? 'Desactivar' : 'Activar'}
-                                            </button>
-                                            {norma.servicios_count === 0 ? (
-                                                <button onClick={() => eliminar(norma)} className="text-red-600 hover:text-red-900">
-                                                    Eliminar
-                                                </button>
-                                            ) : (
-                                                <span
-                                                    className="cursor-not-allowed text-gray-300"
-                                                    title="No se puede eliminar: está asignada a uno o más análisis."
-                                                >
-                                                    Eliminar
-                                                </span>
-                                            )}
+                                                {permisos.editar && (
+                                                    <BotonIcono
+                                                        icono={norma.activo ? NoSymbolIcon : CheckCircleIcon}
+                                                        titulo={norma.activo ? 'Desactivar' : 'Activar'}
+                                                        onClick={() => toggleActivo(norma)}
+                                                        className={norma.activo ? 'text-amber-600 hover:bg-amber-50 hover:text-amber-800' : 'text-green-600 hover:bg-green-50 hover:text-green-800'}
+                                                    />
+                                                )}
+                                            </AccionesFila>
                                         </td>
                                     </tr>
                                 ))}

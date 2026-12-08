@@ -1,15 +1,12 @@
+import AccionesFila from '@/Components/Catalogo/AccionesFila';
+import { filaVer, usePermisos } from '@/Components/Catalogo/catalogo';
+import MensajesFlash from '@/Components/Catalogo/MensajesFlash';
 import BuscadorCatalogo from '@/Components/BuscadorCatalogo';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 
 export default function Index({ pruebas, filtros = {} }) {
-    const { flash } = usePage().props;
-
-    function handleDelete(prueba) {
-        if (confirm(`¿Eliminar la prueba "${prueba.nombre}"?`)) {
-            router.delete(route('pruebas.destroy', prueba.id));
-        }
-    }
+    const permisos = usePermisos('pruebas');
 
     return (
         <AuthenticatedLayout
@@ -29,11 +26,7 @@ export default function Index({ pruebas, filtros = {} }) {
 
             <div className="py-12">
                 <div className="mx-auto max-w-4xl sm:px-6 lg:px-8">
-                    {flash?.success && (
-                        <div className="mb-4 rounded-md bg-green-50 px-4 py-3 text-sm text-green-700">
-                            {flash.success}
-                        </div>
-                    )}
+                    <MensajesFlash />
 
                     <BuscadorCatalogo
                         ruta="pruebas.index"
@@ -59,26 +52,22 @@ export default function Index({ pruebas, filtros = {} }) {
                                     </tr>
                                 )}
                                 {pruebas.data.map((prueba) => (
-                                    <tr key={prueba.id}>
+                                    <tr key={prueba.id} {...filaVer(route('pruebas.show', prueba.id))}>
                                         <td className="px-6 py-4 text-sm font-medium text-gray-900">{prueba.nombre}</td>
                                         <td className="px-6 py-4 text-sm text-gray-500">
                                             {prueba.producto
                                                 ? prueba.producto.nombre
                                                 : <span className="text-amber-600">Sin asociar</span>}
                                         </td>
-                                        <td className="px-6 py-4 text-right text-sm">
-                                            <Link
-                                                href={route('pruebas.edit', prueba.id)}
-                                                className="mr-4 text-indigo-600 hover:text-indigo-900"
-                                            >
-                                                Editar
-                                            </Link>
-                                            <button
-                                                onClick={() => handleDelete(prueba)}
-                                                className="text-red-600 hover:text-red-900"
-                                            >
-                                                Eliminar
-                                            </button>
+                                        <td className="px-6 py-3 text-right text-sm">
+                                            <AccionesFila
+                                                verHref={route('pruebas.show', prueba.id)}
+                                                editarHref={route('pruebas.edit', prueba.id)}
+                                                eliminarHref={route('pruebas.destroy', prueba.id)}
+                                                descripcion={`la prueba "${prueba.nombre}"`}
+                                                bloqueos={prueba.bloqueos_eliminar}
+                                                permisos={permisos}
+                                            />
                                         </td>
                                     </tr>
                                 ))}

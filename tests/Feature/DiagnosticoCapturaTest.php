@@ -593,7 +593,41 @@ class DiagnosticoCapturaTest extends TestCase
                 UploadedFile::fake()->create('script.exe', 10),
                 UploadedFile::fake()->create('grande.pdf', InformacionAdicional::MAXIMO_KB + 1, 'application/pdf'),
             ]]],
-        ]))->assertSessionHasErrors(['extras.informacion_adicional.nuevos.0', 'extras.informacion_adicional.nuevos.1']);
+        ]))->assertSessionHasErrors([
+            'extras.informacion_adicional.nuevos.0',
+            'extras.informacion_adicional.nuevos.1' => '«grande.pdf» pesa 10 MB; el máximo es 10 MB por archivo.',
+        ]);
+    }
+
+    public function test_avisa_cuando_el_servidor_no_recibio_el_archivo_por_su_tamano(): void
+    {
+        Storage::fake(InformacionAdicional::DISCO);
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Serologia]);
+        $muestra = $this->analisis();
+
+        // Así llega un archivo que pasa del upload_max_filesize de PHP.
+        $ruta = tempnam(sys_get_temp_dir(), 'up');
+        $rechazado = new UploadedFile($ruta, 'enorme.pdf', 'application/pdf', UPLOAD_ERR_INI_SIZE, true);
+
+        $this->actingAs($this->analista())->put(route('diagnosticos.guardar', $muestra), $this->datos([
+            'extras' => ['informacion_adicional' => ['nuevos' => [$rechazado]]],
+        ]))->assertSessionHasErrors('extras.informacion_adicional.nuevos.0');
+
+        $this->assertStringStartsWith(
+            'Un archivo es más grande de lo que acepta el servidor (',
+            session('errors')->first('extras.informacion_adicional.nuevos.0'),
+        );
+    }
+
+    public function test_la_captura_trae_los_limites_de_tamano(): void
+    {
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Serologia]);
+
+        $this->actingAs($this->analista())->get(route('diagnosticos.edit', $this->analisis()))
+            ->assertInertia(fn ($page) => $page
+                ->where('perfil.bloques.2.props.maximoKb', InformacionAdicional::maximoKb())
+                ->where('perfil.bloques.2.props.maximoKb', fn ($kb) => $kb > 0 && $kb <= InformacionAdicional::MAXIMO_KB)
+                ->has('perfil.bloques.2.props.maximoEnvioKb'));
     }
 
     public function test_el_archivo_se_descarga_solo_con_acceso_al_analisis(): void

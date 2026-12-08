@@ -10,9 +10,10 @@ import { desgloseMuestras } from './_muestras';
 const soloFecha = (valor) => formatFechaHora(valor?.slice(0, 10));
 
 // Listado de los análisis de las historias clínicas de las áreas del usuario.
-// Sin filtros llega con "Pendiente" seleccionado. Al pulsar una fila se abre
-// la captura del diagnóstico de ese análisis.
-export default function Index({ analisis, filtros, tieneAreas, servicios }) {
+// Al entrar los filtros están vacíos pero sólo se listan los pendientes;
+// "Todos" quita esa restricción. Al pulsar una fila se abre la captura del
+// diagnóstico de ese análisis.
+export default function Index({ analisis, filtros, soloPendientes, tieneAreas, servicios }) {
     const { flash } = usePage().props;
 
     const [form, setForm] = useState({
@@ -39,7 +40,7 @@ export default function Index({ analisis, filtros, tieneAreas, servicios }) {
 
     // Se manda el estado vacío (no omitido): sin el parámetro el controlador
     // vuelve a filtrar por pendientes.
-    function limpiar() {
+    function todos() {
         const vacio = { estado: '', numero_caso: '', servicio_id: '', fecha_desde: '', fecha_hasta: '' };
         setForm(vacio);
         router.get(route('diagnosticos.index'), vacio, { preserveState: true, replace: true });
@@ -48,7 +49,11 @@ export default function Index({ analisis, filtros, tieneAreas, servicios }) {
     function goToPage(url) {
         if (!url) return;
         const page = new URL(url).searchParams.get('page');
-        router.get(route('diagnosticos.index'), { ...filtros, page }, { preserveState: true, replace: true });
+        // Al cambiar de página en la vista inicial no se manda el estado, para
+        // seguir viendo sólo los pendientes.
+        const { estado, ...resto } = filtros;
+        const parametros = soloPendientes ? resto : { ...resto, estado };
+        router.get(route('diagnosticos.index'), { ...parametros, page }, { preserveState: true, replace: true });
     }
 
     const inputClass = 'block w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm shadow-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand';
@@ -79,7 +84,7 @@ export default function Index({ analisis, filtros, tieneAreas, servicios }) {
                             <div>
                                 <label className="mb-1 block text-xs font-medium text-gray-600">Status</label>
                                 <select name="estado" value={form.estado} onChange={handleChange} className={inputClass}>
-                                    <option value="">Todos</option>
+                                    <option value="">—</option>
                                     {Object.entries(ESTADOS_ANALISIS).map(([valor, { etiqueta }]) => (
                                         <option key={valor} value={valor}>{etiqueta}</option>
                                     ))}
@@ -132,11 +137,14 @@ export default function Index({ analisis, filtros, tieneAreas, servicios }) {
                             </button>
                             <button
                                 type="button"
-                                onClick={limpiar}
+                                onClick={todos}
                                 className="rounded-md border border-gray-300 px-4 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-50"
                             >
-                                Limpiar
+                                Todos
                             </button>
+                            {soloPendientes && (
+                                <span className="self-center text-xs text-gray-500">Análisis pendientes.</span>
+                            )}
                         </div>
                     </form>
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\BuscaEnCatalogo;
+use App\Http\Controllers\Concerns\EliminaSinAsociaciones;
 use App\Models\Metodo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -11,7 +12,7 @@ use Inertia\Response;
 
 class MetodosController extends Controller
 {
-    use BuscaEnCatalogo;
+    use BuscaEnCatalogo, EliminaSinAsociaciones;
 
     public function index(Request $request): Response
     {
@@ -23,7 +24,7 @@ class MetodosController extends Controller
             ->withQueryString();
 
         return Inertia::render('Catalogos/Metodos/Index', [
-            'metodos' => $metodos,
+            'metodos' => $this->conBloqueos($metodos),
             'filtros' => $filtros,
         ]);
     }
@@ -44,6 +45,14 @@ class MetodosController extends Controller
         return redirect()->route('metodos.index')->with('success', 'Método creado.');
     }
 
+    public function show(Metodo $metodo): Response
+    {
+        return Inertia::render('Catalogos/Metodos/Show', [
+            'metodo' => $metodo->load(['servicios' => fn ($q) => $q->orderBy('clave')->select('id', 'clave', 'descripcion', 'metodo_id')]),
+            ...$this->detalle($metodo),
+        ]);
+    }
+
     public function edit(Metodo $metodo): Response
     {
         return Inertia::render('Catalogos/Metodos/Edit', [
@@ -62,10 +71,11 @@ class MetodosController extends Controller
         return redirect()->route('metodos.index')->with('success', 'Método actualizado.');
     }
 
+    /**
+     * Sólo se elimina si ningún registro importante lo usa (ver asociaciones() del modelo).
+     */
     public function destroy(Metodo $metodo): RedirectResponse
     {
-        $metodo->delete();
-
-        return redirect()->route('metodos.index')->with('success', 'Método eliminado.');
+        return $this->eliminarSiEsPosible($metodo, "el método \"{$metodo->nombre}\"", 'metodos.index', 'Método eliminado.');
     }
 }

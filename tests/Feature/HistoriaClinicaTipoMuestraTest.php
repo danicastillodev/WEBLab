@@ -259,4 +259,56 @@ class HistoriaClinicaTipoMuestraTest extends TestCase
 
         $this->assertDatabaseCount('muestras', 0);
     }
+
+    public function test_agrega_un_tipo_de_muestra_nuevo_al_analisis_desde_la_historia(): void
+    {
+        $servicio = Servicio::create(['clave' => 'COPRO', 'descripcion' => 'Coprológico', 'activo' => true]);
+
+        $this->actingAs($this->admin())
+            ->postJson(route('historias-clinicas.store-tipo-muestra'), ['nombre' => '  heces frescas ', 'servicio_id' => $servicio->id])
+            ->assertOk()
+            ->assertJsonPath('nombre', 'HECES FRESCAS');
+
+        $tipo = TipoMuestra::where('nombre', 'HECES FRESCAS')->firstOrFail();
+        $this->assertNull($tipo->prueba_id);
+        $this->assertTrue($servicio->tiposMuestra()->whereKey($tipo->id)->exists());
+    }
+
+    public function test_reutiliza_un_tipo_de_muestra_que_ya_existe(): void
+    {
+        $suero = TipoMuestra::create(['nombre' => 'SUERO']);
+        $copro = Servicio::create(['clave' => 'COPRO', 'descripcion' => 'Coprológico', 'activo' => true]);
+        $hem = Servicio::create(['clave' => 'HEM', 'descripcion' => 'Hemograma', 'activo' => true]);
+        $hem->tiposMuestra()->attach($suero);
+
+        foreach ([$copro, $hem] as $servicio) {
+            $this->actingAs($this->admin())
+                ->postJson(route('historias-clinicas.store-tipo-muestra'), ['nombre' => 'suero', 'servicio_id' => $servicio->id])
+                ->assertOk()
+                ->assertJsonPath('id', $suero->id);
+        }
+
+        $this->assertSame(1, TipoMuestra::where('nombre', 'SUERO')->count());
+        $this->assertSame(1, $copro->tiposMuestra()->count());
+        $this->assertSame(1, $hem->tiposMuestra()->count());
+    }
+
+    public function test_el_tipo_de_muestra_nuevo_requiere_nombre_y_analisis(): void
+    {
+        $this->actingAs($this->admin())
+            ->postJson(route('historias-clinicas.store-tipo-muestra'), ['nombre' => ' '])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['nombre', 'servicio_id']);
+    }
+
+    public function test_agregar_un_tipo_de_muestra_requiere_permiso_de_crear_historias(): void
+    {
+        $servicio = Servicio::create(['clave' => 'COPRO', 'descripcion' => 'Coprológico', 'activo' => true]);
+
+        $this->actingAs(User::factory()->create(['es_admin' => false]))
+            ->postJson(route('historias-clinicas.store-tipo-muestra'), ['nombre' => 'HECES', 'servicio_id' => $servicio->id])
+            ->assertForbidden();
+
+        $this->assertSame(0, TipoMuestra::where('nombre', 'HECES')->count());
+    }
 }

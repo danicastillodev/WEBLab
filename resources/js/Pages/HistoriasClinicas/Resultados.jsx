@@ -1,4 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
+import axios from 'axios';
+import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import DetalleDiagnostico, { Hallazgos } from './_detalleDiagnostico';
 
@@ -258,7 +260,7 @@ function Resultado({ diagnostico }) {
     );
 }
 
-function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fechaImpresion }) {
+function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fechaImpresion, impresiones }) {
     const diagnostico = muestra.diagnostico;
     const observaciones = diagnostico.extras?.observaciones?.texto;
     const medicoMuestra = historia.medico_muestra;
@@ -408,10 +410,10 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
                 <div className="reporte-pie-datos">
                     <span>Fecha Impresión: {fechaImpresion}</span>
                     <span />
-                    <span>Num. Impresión: {diagnostico.impresiones}</span>
+                    <span>Num. Impresión: {impresiones}</span>
                     <span>Diag. {numero} de {total}</span>
                     <span>Usuario: {usuario}</span>
-                    <span>Pág. {numero} de {total}</span>
+                    <span>Pág. 1 de 1</span>
                     {laboratorio?.telefono && <span>Tel: {laboratorio.telefono}</span>}
                     <span />
                     {laboratorio?.email && <span>E-mail: {laboratorio.email}</span>}
@@ -421,41 +423,76 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
     );
 }
 
-export default function Resultados({ historia, analisis, datosGenerales, usuario, fechaImpresion }) {
+/**
+ * Vista previa de la hoja de un análisis. Verla no cuenta como impresión: el
+ * botón Imprimir registra la impresión (suma uno al número de impresión) y
+ * luego abre el diálogo de impresión con la hoja ya actualizada.
+ */
+export default function Resultados({ historia, muestra, numero, total, datosGenerales, usuario, fechaImpresion }) {
+    const [impresion, setImpresion] = useState({
+        impresiones: muestra.diagnostico?.impresiones ?? 0,
+        fechaImpresion,
+    });
+    const [imprimiendo, setImprimiendo] = useState(false);
+    const [porImprimir, setPorImprimir] = useState(false);
+    const [error, setError] = useState(null);
+
+    // Se imprime después de que la hoja muestra el nuevo número de impresión.
+    useEffect(() => {
+        if (!porImprimir) return;
+        setPorImprimir(false);
+        window.print();
+    }, [porImprimir]);
+
+    const imprimir = async () => {
+        setImprimiendo(true);
+        setError(null);
+        try {
+            const { data } = await axios.post(route('historias-clinicas.imprimir-resultado', [historia.id, muestra.id]));
+            setImpresion({ impresiones: data.impresiones, fechaImpresion: data.fechaImpresion });
+            setPorImprimir(true);
+        } catch {
+            setError('No se pudo registrar la impresión. Intenta de nuevo.');
+        } finally {
+            setImprimiendo(false);
+        }
+    };
+
     return (
         <>
-            <Head title={`Resultados caso ${historia.numero_caso}`} />
+            <Head title={`Vista previa caso ${historia.numero_caso} — ${muestra.servicio?.siglas ?? ''}`} />
             <style>{ESTILOS}</style>
 
             <div className="no-imprimir flex items-center gap-4 p-4">
                 <Link
-                    href={route('historias-clinicas.show', historia.id)}
+                    href={route('historias-clinicas.resultados', historia.id)}
                     className="text-sm text-indigo-600 hover:text-indigo-900"
                 >
-                    ← Volver a la historia clínica
+                    ← Volver a los análisis
                 </Link>
+                <span className="text-sm font-medium text-gray-500">Vista previa</span>
                 <button
                     type="button"
-                    onClick={() => window.print()}
-                    className="rounded-md bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"
+                    onClick={imprimir}
+                    disabled={imprimiendo}
+                    className="rounded-md bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-50"
                 >
-                    Imprimir
+                    {imprimiendo ? 'Imprimiendo…' : 'Imprimir'}
                 </button>
+                {error && <span className="text-sm text-red-600">{error}</span>}
             </div>
 
             <div className="reporte-fondo">
-                {analisis.map((muestra, i) => (
-                    <Hoja
-                        key={muestra.id}
-                        historia={historia}
-                        muestra={muestra}
-                        numero={i + 1}
-                        total={analisis.length}
-                        datosGenerales={datosGenerales}
-                        usuario={usuario}
-                        fechaImpresion={fechaImpresion}
-                    />
-                ))}
+                <Hoja
+                    historia={historia}
+                    muestra={muestra}
+                    numero={numero}
+                    total={total}
+                    datosGenerales={datosGenerales}
+                    usuario={usuario}
+                    fechaImpresion={impresion.fechaImpresion}
+                    impresiones={impresion.impresiones}
+                />
             </div>
         </>
     );
