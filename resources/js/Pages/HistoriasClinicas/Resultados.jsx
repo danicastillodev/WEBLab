@@ -281,12 +281,10 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
         : '';
 
     const laboratorio = datosGenerales;
-    // Firma como analista el médico que emitió el resultado (los emitidos antes
-    // de registrarlo caen al analista del servicio); en el PCR de influenza
-    // aviar firma el médico responsable registrado en datos generales.
+    // Firma como analista el responsable del área del análisis; en el PCR de
+    // influenza aviar firma el médico responsable registrado en datos generales.
     const nombreAnalista = (muestra.es_influenza_aviar_pcr && laboratorio?.medico_responsable)
-        || diagnostico.emisor?.name
-        || servicio.analista?.nombre;
+        || servicio.area?.analista_responsable?.nombre;
     const domicilio = laboratorio
         ? [laboratorio.direccion, laboratorio.colonia, laboratorio.municipio?.nombre, laboratorio.estado?.nombre].filter(Boolean).join(', ')
         : '';
@@ -422,7 +420,7 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
  * botón Imprimir registra la impresión (suma uno al número de impresión) y
  * luego abre el diálogo de impresión con la hoja ya actualizada.
  */
-export default function Resultados({ historia, muestra, numero, total, datosGenerales, usuario, fechaImpresion, puedeImprimir = false }) {
+export default function Resultados({ historia, muestra, numero, total, datosGenerales, usuario, fechaImpresion, puedeImprimir = false, puedeReimprimir = false }) {
     const [impresion, setImpresion] = useState({
         impresiones: muestra.diagnostico?.impresiones ?? 0,
         fechaImpresion,
@@ -437,6 +435,11 @@ export default function Resultados({ historia, muestra, numero, total, datosGene
         setPorImprimir(false);
         window.print();
     }, [porImprimir]);
+
+    // Si el análisis ya se imprimió, volver a imprimirlo es una reimpresión,
+    // que lleva su propio permiso.
+    const esReimpresion = impresion.impresiones > 0;
+    const permitido = esReimpresion ? puedeReimprimir : puedeImprimir;
 
     const imprimir = async () => {
         setImprimiendo(true);
@@ -465,21 +468,25 @@ export default function Resultados({ historia, muestra, numero, total, datosGene
                     ← Volver a los análisis
                 </Link>
                 <span className="text-sm font-medium text-gray-500">Vista previa</span>
-                {puedeImprimir ? (
+                {permitido ? (
                     <button
                         type="button"
                         onClick={imprimir}
                         disabled={imprimiendo}
                         className="rounded-md bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-50"
                     >
-                        {imprimiendo ? 'Imprimiendo…' : 'Imprimir'}
+                        {imprimiendo ? 'Imprimiendo…' : esReimpresion ? 'Reimprimir' : 'Imprimir'}
                     </button>
                 ) : (
-                    <span className="text-sm text-gray-500">{MENSAJE_SIN_PERMISO}</span>
+                    <span className="text-sm text-gray-500">
+                        {esReimpresion ? 'No tienes permiso para reimprimir.' : MENSAJE_SIN_PERMISO}
+                    </span>
                 )}
                 {error && <span className="text-sm text-red-600">{error}</span>}
             </div>
-            {!puedeImprimir && <SinPermisoImprimir />}
+            {/* Tras la primera impresión el análisis ya cuenta como impreso; esa
+                impresión todavía debe salir aunque no haya permiso de reimprimir. */}
+            {!permitido && !porImprimir && <SinPermisoImprimir />}
 
             <div className="reporte-fondo">
                 <Hoja

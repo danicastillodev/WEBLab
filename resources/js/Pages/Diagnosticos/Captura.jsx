@@ -2,6 +2,7 @@ import DatePickerInput from '@/Components/DatePickerInput';
 import InputError from '@/Components/InputError';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { formatFechaHora } from '@/utils/fechas';
 import { useEffect, useRef, useState } from 'react';
 import { listaAretes } from './_aretes';
 import { BLOQUES } from './Bloques';
@@ -223,6 +224,12 @@ export default function Captura({
         });
     }
 
+    function cancelarEmision() {
+        if (confirm('¿Cancelar la emisión de este resultado? El diagnóstico volverá a quedar en proceso y el QR de las hojas ya impresas dejará de validarlo hasta que se emita de nuevo.')) {
+            router.patch(route('diagnosticos.cancelar-emision', analisis.id));
+        }
+    }
+
     function cancelar() {
         if (confirm('¿Cancelar este análisis? Ya no podrá capturarse su diagnóstico.')) {
             router.patch(route('diagnosticos.cancelar', analisis.id));
@@ -270,6 +277,11 @@ export default function Captura({
                                 </Campo>
                             </div>
                             <Campo etiqueta="Especie">{historia?.especie?.nombre}</Campo>
+                            <div className="sm:col-span-3">
+                                <Campo etiqueta="Notas adicionales">
+                                    {historia?.notas_adicionales && <span className="whitespace-pre-line">{historia.notas_adicionales}</span>}
+                                </Campo>
+                            </div>
                         </dl>
                         <div className="mt-4">
                             <p className="mb-1 text-xs font-medium uppercase tracking-wider text-gray-500">Muestras</p>
@@ -433,6 +445,19 @@ export default function Captura({
                                         <span className="text-xs text-gray-500">Capturó: {diagnostico.creado_por.name}</span>
                                     )}
                                 </div>
+                                {diagnostico?.cancelaciones_emision?.length > 0 && (
+                                    <div className="text-xs text-gray-500">
+                                        <p className="font-medium text-gray-600">Emisiones canceladas</p>
+                                        <ul className="mt-0.5 space-y-0.5">
+                                            {diagnostico.cancelaciones_emision.map((c) => (
+                                                <li key={c.id}>
+                                                    {formatFechaHora(c.created_at)} por {c.usuario?.name ?? 'usuario eliminado'}
+                                                    {c.fecha_emision && ` (emitido el ${formatFechaHora(c.fecha_emision)})`}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )}
                                 <Link
                                     href={route('diagnosticos.index')}
                                     onClick={(e) => {
@@ -448,6 +473,12 @@ export default function Captura({
                             </div>
 
                             <div className="ml-auto flex flex-wrap gap-2">
+                                {permisos.cancelarEmision && (
+                                    <button type="button" onClick={cancelarEmision} disabled={processing}
+                                        className="rounded-md border border-amber-300 px-4 py-2 text-sm font-medium text-amber-800 hover:bg-amber-50 disabled:opacity-50">
+                                        Cancelar emisión
+                                    </button>
+                                )}
                                 {permisos.emitir && (
                                     <button type="button" onClick={() => enviar('emitir')} disabled={processing}
                                         className="rounded-md bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-50">

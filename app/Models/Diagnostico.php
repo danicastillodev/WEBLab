@@ -100,4 +100,10 @@ class Diagnostico extends Model
     {
         return $this->hasMany(DiagnosticoMuestra::class);
     }
+
+    /** Emisiones que un administrador canceló, la más reciente primero. */
+    public function cancelacionesEmision(): HasMany
+    {
+        return $this->hasMany(CancelacionEmision::class)->latest('id');
+    }
 }

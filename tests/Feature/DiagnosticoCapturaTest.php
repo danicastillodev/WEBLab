@@ -114,10 +114,11 @@ class DiagnosticoCapturaTest extends TestCase
         $this->assertSame('Diagnosticos/Captura', $this->actingAs($this->analista())->get(route('diagnosticos.edit', $muestra))->viewData('page')['component']);
         $this->assertSame('Caprino', $props['analisis']['historia_clinica']['especie']['nombre']);
         $this->assertSame('SUERO SANGUINEO', $props['analisis']['tipo_muestra']['nombre']);
+        $this->assertArrayHasKey('notas_adicionales', $props['analisis']['historia_clinica']);
         // La tabla de muestras se desglosa con los tipos de muestra del análisis.
         $this->assertArrayHasKey('tipos_muestra', $props['analisis']);
         $this->assertNull($props['diagnostico']);
-        $this->assertSame(['guardar' => true, 'emitir' => true, 'cancelar' => true, 'archivos' => false], $props['permisos']);
+        $this->assertSame(['guardar' => true, 'emitir' => true, 'cancelar' => true, 'cancelarEmision' => false, 'archivos' => false], $props['permisos']);
     }
 
     public function test_guardar_deja_el_analisis_en_proceso(): void
@@ -267,10 +268,12 @@ class DiagnosticoCapturaTest extends TestCase
         $this->actingAs($soloConsulta)->put(route('diagnosticos.guardar', $muestra), $this->datos(['accion' => 'emitir']))->assertForbidden();
         $this->actingAs($soloConsulta)->patch(route('diagnosticos.cancelar', $muestra))->assertForbidden();
 
-        // Agregar permite el primer guardado pero no modificar uno en proceso.
+        // Agregar permite capturarlo y seguir guardando el propio, no el de otro.
         $soloAgregar = $this->analista(['diagnosticos.agregar']);
         $this->actingAs($soloAgregar)->put(route('diagnosticos.guardar', $muestra), $this->datos())->assertRedirect();
-        $this->actingAs($soloAgregar)->put(route('diagnosticos.guardar', $muestra), $this->datos())->assertForbidden();
+        $this->actingAs($soloAgregar)->put(route('diagnosticos.guardar', $muestra), $this->datos())->assertRedirect();
+        $otroSoloAgregar = $this->analista(['diagnosticos.agregar', 'diagnosticos.consultar_de_otros']);
+        $this->actingAs($otroSoloAgregar)->put(route('diagnosticos.guardar', $muestra), $this->datos())->assertForbidden();
     }
 
     public function test_un_emitido_solo_se_modifica_con_permiso_de_modificar_emitidos(): void
@@ -667,7 +670,7 @@ class DiagnosticoCapturaTest extends TestCase
             'bacteriologia' => ['aislamientos', 'antibiograma', 'observaciones', 'informacion_adicional'],
             'virologia' => ['aislamiento_viral', 'titulos_hi', 'observaciones'],
             'toxicologia' => ['beta_agonistas', 'observaciones'],
-            'tuberculosis' => ['cultivo_micobacterias', 'observaciones', 'informacion_adicional'],
+            'tuberculosis' => ['observaciones'],
             'recepcion' => ['eliminacion', 'observaciones'],
         ];
 
@@ -807,37 +810,18 @@ class DiagnosticoCapturaTest extends TestCase
             ->assertSessionHasErrors('extras.beta_agonistas.punto_corte');
     }
 
-    public function test_tuberculosis_pide_la_identificacion_al_emitir(): void
+    public function test_tuberculosis_emite_sin_cultivo_ni_archivos(): void
     {
         $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Tuberculosis]);
         $muestra = $this->analisis();
-        $user = $this->analista();
-        $cultivo = [
-            'baciloscopia' => 'negativa',
-            'stonebrink' => 'con_crecimiento',
-            'lowenstein_jensen' => 'sin_crecimiento',
-            'semanas' => '8',
-            'bioquimicas' => ['niacina' => 'negativa', 'nitratos' => 'negativa', 'tch' => ''],
-            'identificacion' => '',
-        ];
 
-        $this->actingAs($user)
-            ->put(route('diagnosticos.guardar', $muestra), $this->datos([
-                'accion' => 'emitir', 'muestras' => [], 'extras' => ['cultivo_micobacterias' => $cultivo],
-            ]))
-            ->assertSessionHasErrors('extras.cultivo_micobacterias.identificacion');
-
-        $cultivo['identificacion'] = 'Mycobacterium bovis';
-        $this->actingAs($user)
-            ->put(route('diagnosticos.guardar', $muestra), $this->datos([
-                'accion' => 'emitir', 'muestras' => [], 'extras' => ['cultivo_micobacterias' => $cultivo],
-            ]))
+        $this->actingAs($this->analista())
+            ->put(route('diagnosticos.guardar', $muestra), $this->datos(['accion' => 'emitir', 'muestras' => []]))
             ->assertSessionHasNoErrors();
 
-        $guardado = $muestra->fresh()->diagnostico->extras['cultivo_micobacterias'];
-        $this->assertSame('Mycobacterium bovis', $guardado['identificacion']);
-        $this->assertSame(['niacina' => 'negativa', 'nitratos' => 'negativa'], $guardado['bioquimicas']);
-        $this->assertSame(8, $guardado['semanas']);
+        $diagnostico = $muestra->fresh()->diagnostico;
+        $this->assertSame(Diagnostico::ESTADO_EMITIDO, $diagnostico->estado);
+        $this->assertArrayNotHasKey('cultivo_micobacterias', $diagnostico->extras ?? []);
     }
 
     public function test_recepcion_pide_el_peso_al_emitir(): void
@@ -1120,5 +1104,115 @@ class DiagnosticoCapturaTest extends TestCase
         $this->assertSame(Diagnostico::ESTADO_EN_PROCESO, $complementarios[1]['diagnostico']['estado']);
         $this->assertArrayNotHasKey('resultado', $complementarios[1]['diagnostico']);
         $this->assertArrayNotHasKey('muestras', $complementarios[1]['diagnostico']);
+    }
+
+    /** Un análisis ya emitido (e impreso, con folio) por un analista. */
+    private function emitido(): Muestra
+    {
+        $muestra = $this->analisis();
+        $this->actingAs($this->analista())
+            ->put(route('diagnosticos.guardar', $muestra), $this->datos(['accion' => 'emitir']));
+        $muestra->diagnostico->asegurarFolioValidacion();
+
+        return $muestra;
+    }
+
+    public function test_un_administrador_cancela_la_emision(): void
+    {
+        $muestra = $this->emitido();
+        $this->assertSame(HistoriaClinica::ESTADO_CONCLUIDA, $muestra->historiaClinica->fresh()->estado);
+        $admin = User::factory()->create(['es_admin' => true]);
+
+        $this->actingAs($admin)->get(route('diagnosticos.edit', $muestra))
+            ->assertInertia(fn ($page) => $page->where('permisos.cancelarEmision', true));
+
+        $this->actingAs($admin)
+            ->patch(route('diagnosticos.cancelar-emision', $muestra))
+            ->assertRedirect(route('diagnosticos.edit', $muestra));
+
+        $diagnostico = $muestra->diagnostico->fresh();
+        $this->assertSame(Diagnostico::ESTADO_EN_PROCESO, $diagnostico->estado);
+        $this->assertNull($diagnostico->fecha_emision);
+        // Lo capturado se conserva para corregirlo y volver a emitir.
+        $this->assertCount(2, $diagnostico->muestras);
+
+        // Queda registrado quién la canceló y qué emisión era.
+        $cancelacion = $diagnostico->cancelacionesEmision()->sole();
+        $this->assertSame($admin->id, $cancelacion->user_id);
+        $this->assertNotNull($cancelacion->fecha_emision);
+        $this->actingAs($admin)->get(route('diagnosticos.edit', $muestra))
+            ->assertInertia(fn ($page) => $page
+                ->where('diagnostico.cancelaciones_emision.0.usuario.name', $admin->name)
+                ->where('diagnostico.cancelaciones_emision.0.created_at', $cancelacion->created_at->format('Y-m-d H:i:s')));
+        $this->assertSame(HistoriaClinica::ESTADO_RESULTADO_PARCIAL, $muestra->historiaClinica->fresh()->estado);
+
+        // El QR ya impreso deja de validarlo...
+        $this->getJson(route('validacion.show', $diagnostico->folio_validacion))->assertNotFound();
+
+        // ...hasta que se emite de nuevo, con el mismo folio.
+        $this->actingAs($admin)->put(route('diagnosticos.guardar', $muestra), $this->datos(['accion' => 'emitir']));
+        $this->assertSame($diagnostico->folio_validacion, $muestra->diagnostico->fresh()->folio_validacion);
+        $this->getJson(route('validacion.show', $diagnostico->folio_validacion))->assertOk();
+    }
+
+    public function test_solo_un_administrador_cancela_la_emision(): void
+    {
+        $muestra = $this->emitido();
+        $analista = $this->analista([
+            'diagnosticos.agregar', 'diagnosticos.modificar', 'diagnosticos.emitir',
+            'diagnosticos.cancelar', 'diagnosticos.modificar_emitidos', 'diagnosticos.consultar_de_otros',
+        ]);
+
+        $this->actingAs($analista)->get(route('diagnosticos.edit', $muestra))
+            ->assertInertia(fn ($page) => $page->where('permisos.cancelarEmision', false));
+
+        $this->actingAs($analista)
+            ->patch(route('diagnosticos.cancelar-emision', $muestra))
+            ->assertForbidden();
+
+        $this->assertSame(Diagnostico::ESTADO_EMITIDO, $muestra->diagnostico->fresh()->estado);
+        $this->assertSame(0, $muestra->diagnostico->cancelacionesEmision()->count());
+    }
+
+    public function test_solo_se_cancela_la_emision_de_un_diagnostico_emitido(): void
+    {
+        $muestra = $this->analisis();
+        $admin = User::factory()->create(['es_admin' => true]);
+
+        $this->actingAs($admin)->patch(route('diagnosticos.cancelar-emision', $muestra))->assertForbidden();
+
+        $this->actingAs($admin)->put(route('diagnosticos.guardar', $muestra), $this->datos());
+        $this->actingAs($admin)->patch(route('diagnosticos.cancelar-emision', $muestra))->assertForbidden();
+    }
+
+    public function test_quien_lo_capturo_lo_sigue_guardando_hasta_emitirlo(): void
+    {
+        $muestra = $this->analisis();
+        $analista = $this->analista(['diagnosticos.agregar']);
+
+        $this->actingAs($analista)->put(route('diagnosticos.guardar', $muestra), $this->datos())
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($analista)->get(route('diagnosticos.edit', $muestra))
+            ->assertInertia(fn ($page) => $page->where('permisos.guardar', true));
+
+        $this->actingAs($analista)->put(route('diagnosticos.guardar', $muestra), $this->datos(['resultado' => '<p>Corregido</p>']))
+            ->assertSessionHasNoErrors();
+        $this->assertSame('<p>Corregido</p>', $muestra->diagnostico->fresh()->resultado);
+    }
+
+    public function test_el_diagnostico_en_proceso_de_otro_requiere_modificar(): void
+    {
+        $muestra = $this->analisis();
+        $this->actingAs($this->analista())->put(route('diagnosticos.guardar', $muestra), $this->datos());
+
+        $otro = $this->analista(['diagnosticos.agregar', 'diagnosticos.consultar_de_otros']);
+        $this->actingAs($otro)->get(route('diagnosticos.edit', $muestra))
+            ->assertInertia(fn ($page) => $page->where('permisos.guardar', false));
+        $this->actingAs($otro)->put(route('diagnosticos.guardar', $muestra), $this->datos())->assertForbidden();
+
+        $conModificar = $this->analista(['diagnosticos.modificar', 'diagnosticos.consultar_de_otros']);
+        $this->actingAs($conModificar)->put(route('diagnosticos.guardar', $muestra), $this->datos())
+            ->assertSessionHasNoErrors();
     }
 }

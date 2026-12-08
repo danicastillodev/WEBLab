@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Diagnosticos\PerfilDiagnostico;
 use App\Http\Controllers\Concerns\EliminaSinAsociaciones;
+use App\Models\Analista;
 use App\Models\Area;
 use App\Models\Servicio;
 use App\Models\User;
@@ -33,17 +34,19 @@ class AreasController extends Controller
     {
         return Inertia::render('Catalogos/Areas/Create', [
             'perfiles' => PerfilDiagnostico::opciones(),
+            'analistas' => Analista::orderBy('nombre')->get(['id', 'nombre']),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $request->validate([
+        $datos = $request->validate([
             'nombre' => ['required', 'string', 'max:255', 'unique:areas'],
             'perfil_diagnostico' => ['required', Rule::enum(PerfilDiagnostico::class)],
+            'analista_responsable_id' => ['nullable', 'integer', 'exists:analistas,id'],
         ]);
 
-        Area::create($request->only('nombre', 'perfil_diagnostico'));
+        Area::create($datos);
 
         return redirect()->route('areas.index')->with('success', 'Área creada.');
     }
@@ -51,7 +54,10 @@ class AreasController extends Controller
     public function show(Area $area): Response
     {
         return Inertia::render('Catalogos/Areas/Show', [
-            'area' => $area->load(['users' => fn ($q) => $q->orderBy('name')->select('users.id', 'users.name')]),
+            'area' => $area->load([
+                'users' => fn ($q) => $q->orderBy('name')->select('users.id', 'users.name'),
+                'analistaResponsable:id,nombre',
+            ]),
             // Catálogo completo del que se eligen los usuarios a agregar.
             'usuarios' => User::orderBy('name')->get(['id', 'name']),
             'perfil' => $area->perfil_diagnostico?->etiqueta(),
@@ -65,17 +71,19 @@ class AreasController extends Controller
         return Inertia::render('Catalogos/Areas/Edit', [
             'area' => $area,
             'perfiles' => PerfilDiagnostico::opciones(),
+            'analistas' => Analista::orderBy('nombre')->get(['id', 'nombre']),
         ]);
     }
 
     public function update(Request $request, Area $area): RedirectResponse
     {
-        $request->validate([
+        $datos = $request->validate([
             'nombre' => ['required', 'string', 'max:255', 'unique:areas,nombre,'.$area->id],
             'perfil_diagnostico' => ['required', Rule::enum(PerfilDiagnostico::class)],
+            'analista_responsable_id' => ['nullable', 'integer', 'exists:analistas,id'],
         ]);
 
-        $area->update($request->only('nombre', 'perfil_diagnostico'));
+        $area->update($datos);
 
         return redirect()->route('areas.index')->with('success', 'Área actualizada.');
     }
