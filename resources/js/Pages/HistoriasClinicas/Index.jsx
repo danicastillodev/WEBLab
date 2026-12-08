@@ -98,6 +98,11 @@ export default function Index({ historias, filtros, porDefecto = false, especies
         router.get(route('historias-clinicas.index'), todasFiltro, { preserveState: true, replace: true });
     }
 
+    /** Claves de los análisis de la historia, sin repetir y en el orden en que se capturaron. */
+    const clavesAnalisis = (historia) => [...new Set(
+        (historia.muestras ?? []).map((m) => m.servicio?.clave).filter(Boolean),
+    )].join(', ');
+
     /**
      * Un clic en el renglón abre "Consultar". Los botones del renglón hacen lo
      * suyo, y con Ctrl/Cmd se abre en otra pestaña, como un enlace.
@@ -282,6 +287,7 @@ export default function Index({ historias, filtros, porDefecto = false, especies
                                 <tr>
                                     <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Ejercicio</th>
                                     <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">No. Caso</th>
+                                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Análisis</th>
                                     <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Propietario</th>
                                     <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Fecha Recepción</th>
                                     <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Status</th>
@@ -293,7 +299,7 @@ export default function Index({ historias, filtros, porDefecto = false, especies
                             <tbody className="divide-y divide-gray-200 bg-white">
                                 {filas.length === 0 && (
                                     <tr>
-                                        <td colSpan={8} className="px-6 py-4 text-center text-sm text-gray-500">
+                                        <td colSpan={9} className="px-6 py-4 text-center text-sm text-gray-500">
                                             {listadoOculto
                                                 ? 'Elige los filtros y pulsa "Buscar" para ver historias clínicas.'
                                                 : 'No se encontraron historias clínicas con los filtros seleccionados.'}
@@ -309,6 +315,10 @@ export default function Index({ historias, filtros, porDefecto = false, especies
                                         <td className="px-6 py-4 text-sm text-gray-500">{historia.ejercicio ?? '—'}</td>
                                         <td className="px-6 py-4 text-sm text-gray-500">
                                             {historia.numero_caso ?? '—'}
+                                        </td>
+                                        {/* Con muchos análisis las claves bajan de renglón en vez de ensanchar la tabla. */}
+                                        <td className="max-w-xs whitespace-normal px-6 py-4 text-sm text-gray-500">
+                                            {clavesAnalisis(historia) || '—'}
                                         </td>
                                         <td className="px-6 py-4 text-sm font-medium text-gray-900">
                                             {[historia.propietario?.nombre, historia.propietario?.apellidos].filter(Boolean).join(' ')}

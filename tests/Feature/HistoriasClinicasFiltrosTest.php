@@ -189,4 +189,20 @@ class HistoriasClinicasFiltrosTest extends TestCase
         $this->assertTrue($props['porDefecto']);
         $this->assertSame([''], array_values(array_unique($props['filtros'])));
     }
+
+    public function test_el_listado_incluye_las_claves_de_los_analisis(): void
+    {
+        $historia = $this->historia();
+        foreach (['BRT', 'COPRO'] as $clave) {
+            $servicio = Servicio::create(['clave' => $clave, 'descripcion' => "Análisis {$clave}", 'activo' => true]);
+            $historia->muestras()->create(['servicio_id' => $servicio->id, 'cantidad' => 1]);
+        }
+
+        $respuesta = $this->actingAs(User::factory()->create(['es_admin' => true]))
+            ->get(route('historias-clinicas.index', ['ejercicio' => 2026]))
+            ->assertOk();
+
+        $muestras = $respuesta->viewData('page')['props']['historias']['data'][0]['muestras'];
+        $this->assertSame(['BRT', 'COPRO'], array_column(array_column($muestras, 'servicio'), 'clave'));
+    }
 }

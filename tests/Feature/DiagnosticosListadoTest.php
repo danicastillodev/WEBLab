@@ -188,6 +188,18 @@ class DiagnosticosListadoTest extends TestCase
         );
     }
 
+    public function test_con_una_sola_area_el_filtro_de_area_no_aplica(): void
+    {
+        $area = Area::create(['nombre' => 'Serología']);
+        $propio = $this->analisis($area);
+        $user = $this->usuarioConAreas($area);
+
+        $props = $this->actingAs($user)->get(route('diagnosticos.index', ['area_id' => $area->id]))->viewData('page')['props'];
+        $this->assertCount(1, $props['areas']);
+        $this->assertSame('', $props['filtros']['area_id']);
+        $this->assertSame([$propio->id], array_column($props['analisis']['data'], 'id'));
+    }
+
     public function test_filtra_por_numero_de_caso(): void
     {
         $area = Area::create(['nombre' => 'Serología']);

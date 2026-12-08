@@ -13,6 +13,8 @@ const soloFecha = (valor) => formatFechaHora(valor?.slice(0, 10));
 // "Todos" quita esa restricción. Al pulsar una fila se abre la captura del
 // diagnóstico de ese análisis.
 export default function Index({ analisis, filtros, soloPendientes, tieneAreas, areas = [], servicios }) {
+    // La columna y el filtro de área sólo sirven a quien trabaja en varias.
+    const variasAreas = areas.length > 1;
     const { flash } = usePage().props;
 
     const [form, setForm] = useState({
@@ -121,26 +123,28 @@ export default function Index({ analisis, filtros, soloPendientes, tieneAreas, a
                                     className="w-full px-3 py-1.5 text-sm"
                                 />
                             </div>
-                            <div className="sm:col-span-2">
-                                <label className="mb-1 block text-xs font-medium text-gray-600">Área</label>
-                                <select
-                                    name="area_id"
-                                    value={form.area_id}
-                                    onChange={(e) => {
-                                        const area = e.target.value;
-                                        // Un análisis de otra área ya no aplica.
-                                        setForm((prev) => {
-                                            const servicio = servicios.find((s) => String(s.id) === String(prev.servicio_id));
-                                            const sigue = !area || !servicio || String(servicio.area_id) === area;
-                                            return { ...prev, area_id: area, servicio_id: sigue ? prev.servicio_id : '' };
-                                        });
-                                    }}
-                                    className={inputClass}
-                                >
-                                    <option value="">Todas</option>
-                                    {areas.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
-                                </select>
-                            </div>
+                            {variasAreas && (
+                                <div className="sm:col-span-2">
+                                    <label className="mb-1 block text-xs font-medium text-gray-600">Área</label>
+                                    <select
+                                        name="area_id"
+                                        value={form.area_id}
+                                        onChange={(e) => {
+                                            const area = e.target.value;
+                                            // Un análisis de otra área ya no aplica.
+                                            setForm((prev) => {
+                                                const servicio = servicios.find((s) => String(s.id) === String(prev.servicio_id));
+                                                const sigue = !area || !servicio || String(servicio.area_id) === area;
+                                                return { ...prev, area_id: area, servicio_id: sigue ? prev.servicio_id : '' };
+                                            });
+                                        }}
+                                        className={inputClass}
+                                    >
+                                        <option value="">Todas</option>
+                                        {areas.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
+                                    </select>
+                                </div>
+                            )}
                             <div className="sm:col-span-2">
                                 <label className="mb-1 block text-xs font-medium text-gray-600">Análisis</label>
                                 <ComboboxSelect
@@ -176,7 +180,7 @@ export default function Index({ analisis, filtros, soloPendientes, tieneAreas, a
                             <thead className="bg-gray-50">
                                 <tr>
                                     <th className={th}>Caso</th>
-                                    <th className={th}>Área</th>
+                                    {variasAreas && <th className={th}>Área</th>}
                                     <th className={th}>Tipo</th>
                                     <th className={th}>Fecha Recepción</th>
                                     <th className={th}>Fecha Realización</th>
@@ -189,7 +193,7 @@ export default function Index({ analisis, filtros, soloPendientes, tieneAreas, a
                             <tbody className="divide-y divide-gray-200 bg-white">
                                 {analisis.data.length === 0 && (
                                     <tr>
-                                        <td colSpan={9} className="px-6 py-4 text-center text-sm text-gray-500">
+                                        <td colSpan={variasAreas ? 9 : 8} className="px-6 py-4 text-center text-sm text-gray-500">
                                             No se encontraron análisis con los filtros seleccionados.
                                         </td>
                                     </tr>
@@ -204,7 +208,9 @@ export default function Index({ analisis, filtros, soloPendientes, tieneAreas, a
                                             className="cursor-pointer hover:bg-gray-50"
                                         >
                                             <td className="px-6 py-4 text-sm text-gray-900">{historia?.numero_caso ?? '—'}</td>
-                                            <td className="px-6 py-4 text-sm text-gray-500">{m.servicio?.area?.nombre ?? '—'}</td>
+                                            {variasAreas && (
+                                                <td className="px-6 py-4 text-sm text-gray-500">{m.servicio?.area?.nombre ?? '—'}</td>
+                                            )}
                                             <td className="px-6 py-4 text-sm text-gray-500">
                                                 {m.servicio?.siglas ?? '—'}
                                                 {m.origen?.servicio && (
