@@ -7,7 +7,6 @@ import Eliminacion from './Eliminacion';
 import GeneradorBrucella from './GeneradorBrucella';
 import GeneradorMuestras from './GeneradorMuestras';
 import GeneradorSerologia from './GeneradorSerologia';
-import Hallazgos from './Hallazgos';
 import InformacionAdicional from './InformacionAdicional';
 import Observaciones from './Observaciones';
 import TitulosHi from './TitulosHi';
@@ -27,7 +26,6 @@ import TitulosHi from './TitulosHi';
  *   reemplazarMuestras(filas), tipoMuestra, celda
  */
 export const BLOQUES = {
-    hallazgos: { componente: Hallazgos, ubicacion: 'despues_de_las_muestras' },
     aislamientos: { componente: AislamientoBacteriano, ubicacion: 'despues_de_las_muestras' },
     antibiograma: { componente: Antibiograma, ubicacion: 'despues_de_las_muestras' },
     aislamiento_viral: { componente: AislamientoViral, ubicacion: 'despues_de_las_muestras' },

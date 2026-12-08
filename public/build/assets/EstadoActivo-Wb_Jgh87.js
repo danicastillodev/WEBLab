@@ -1,1 +1,0 @@
-import{j as r}from"./app-DSqqVZJ9.js";function s({activo:t,femenino:e=!1}){const n=t?e?"Activa":"Activo":e?"Inactiva":"Inactivo";return r.jsx("span",{className:`inline-flex items-center rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset ${t?"bg-green-50 text-green-700 ring-green-200":"bg-gray-100 text-gray-600 ring-gray-200"}`,children:n})}export{s as E};

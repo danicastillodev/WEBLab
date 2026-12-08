@@ -2,7 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import axios from 'axios';
 import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import DetalleDiagnostico, { Hallazgos } from './_detalleDiagnostico';
+import DetalleDiagnostico from './_detalleDiagnostico';
 
 /**
  * Hoja de resultados (formato F070), tamaño carta. Como el ticket, lleva su
@@ -125,11 +125,6 @@ const ESTILOS = `
 
     .reporte-resultado-texto ul,
     .reporte-resultado-texto ol { margin: 0; padding-left: 5mm; }
-
-    .reporte-hallazgos {
-        margin-top: 1mm;
-        white-space: pre-line;
-    }
 
     .reporte-detalle { margin-top: 2mm; }
 
@@ -353,8 +348,6 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
                     ))}
                 </div>
             )}
-
-            <Hallazgos extras={diagnostico.extras} />
 
             <div className="reporte-caja reporte-resultado">
                 <div className="reporte-resultado-cuerpo">

@@ -2,8 +2,7 @@ import { formatTitulo, mediaGeometrica } from '../Diagnosticos/Bloques/_titulos'
 
 /**
  * Datos propios del área que se capturaron con el diagnóstico (extras) y se
- * imprimen en la hoja de resultados, debajo del texto del resultado. Los
- * hallazgos de Patología van aparte, arriba del resultado.
+ * imprimen en la hoja de resultados, debajo del texto del resultado.
  */
 
 const INTERPRETACION = { S: 'SENSIBLE', I: 'INTERMEDIO', R: 'RESISTENTE' };
@@ -39,18 +38,6 @@ function Tabla({ encabezados, filas }) {
                 ))}
             </tbody>
         </table>
-    );
-}
-
-export function Hallazgos({ extras }) {
-    const texto = extras?.hallazgos?.texto;
-    if (!texto) return null;
-
-    return (
-        <div className="reporte-caja">
-            <p className="reporte-etiqueta">Hallazgos:</p>
-            <p className="reporte-hallazgos">{texto}</p>
-        </div>
     );
 }
 
