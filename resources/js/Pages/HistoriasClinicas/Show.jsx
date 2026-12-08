@@ -52,7 +52,7 @@ function Diagnostico({ diagnostico }) {
                                 <tr key={f.id}>
                                     <td className="px-3 py-2 text-gray-900">{f.cantidad}</td>
                                     <td className="px-3 py-2 text-gray-900">{f.identificacion}</td>
-                                    <td className="px-3 py-2 text-gray-900">{ETIQUETAS_RESULTADO[f.resultado] ?? f.resultado}</td>
+                                    <td className="px-3 py-2 text-gray-900">{ETIQUETAS_RESULTADO[f.resultado] ?? f.resultado ?? '—'}</td>
                                 </tr>
                             ))}
                         </tbody>

@@ -163,6 +163,8 @@ Route::middleware('auth')->group(function () {
             Route::patch('analisis/{muestra}/cancelar', 'cancelar')->whereNumber('muestra')->name('cancelar');
             Route::get('analisis/{muestra}/archivos/{archivo}', 'archivo')->whereNumber('muestra')->name('archivo');
             Route::post('analisis/{muestra}/archivos', 'guardarArchivos')->whereNumber('muestra')->name('archivos');
+            Route::delete('analisis/{muestra}/complementarios/{complementario}', 'quitarComplementario')
+                ->whereNumber(['muestra', 'complementario'])->name('complementarios.destroy');
         });
 
     // El catálogo de preguntas se expone bajo 'cuestionario' pero el modelo es Pregunta.

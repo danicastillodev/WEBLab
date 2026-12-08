@@ -940,4 +940,150 @@ class DiagnosticoCapturaTest extends TestCase
 
         $this->actingAs($user)->post(route('diagnosticos.archivos', $muestra), [])->assertNotFound();
     }
+
+    /** Una necropsia (siglas NECR...) del área de Patología. */
+    private function necropsia(): Muestra
+    {
+        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Patologia]);
+        $muestra = $this->analisis(cantidad: 1, descripcion: 'NECR. AVES O MENORES');
+        $muestra->servicio->update(['siglas' => 'NECR1']);
+
+        return $muestra;
+    }
+
+    /** Servicio de otra área que se pide como complementario, con su tipo de muestra. */
+    private function servicioComplementario(Area $area, TipoMuestra $tipo): Servicio
+    {
+        $servicio = Servicio::create([
+            'clave' => 'BTG23', 'siglas' => 'BACTG', 'descripcion' => 'BACTER. GRAL.', 'area_id' => $area->id,
+        ]);
+        $servicio->tiposMuestra()->attach($tipo->id);
+
+        return $servicio;
+    }
+
+    public function test_la_necropsia_emite_sin_resultado_por_muestra_y_agrega_complementarios(): void
+    {
+        $necropsia = $this->necropsia();
+        $bacteriologia = Area::create(['nombre' => 'Bacteriología']);
+        $organos = TipoMuestra::create(['nombre' => 'ORGANOS']);
+        $servicio = $this->servicioComplementario($bacteriologia, $organos);
+
+        $this->actingAs($this->analista())
+            ->put(route('diagnosticos.guardar', $necropsia), $this->datos([
+                'accion' => 'emitir',
+                'muestras' => [['cantidad' => 1, 'identificacion' => 'CADAVER', 'resultado' => '', 'aretes' => '']],
+                'complementarios' => [
+                    ['servicio_id' => $servicio->id, 'tipo_muestra_id' => $organos->id, 'cantidad' => 2, 'notas' => 'Pulmón e hígado'],
+                ],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $diagnostico = $necropsia->fresh()->diagnostico;
+        $this->assertSame(Diagnostico::ESTADO_EMITIDO, $diagnostico->estado);
+        $this->assertNull($diagnostico->muestras->first()->resultado);
+
+        $complementario = $necropsia->complementarios()->sole();
+        $this->assertSame($necropsia->historia_clinica_id, $complementario->historia_clinica_id);
+        $this->assertSame($servicio->id, $complementario->servicio_id);
+        $this->assertSame(2, $complementario->cantidad);
+        $this->assertSame([$organos->id], $complementario->tiposMuestra->pluck('id')->all());
+        $this->assertNull($complementario->diagnostico);
+
+        // La historia sigue abierta mientras el complementario esté pendiente.
+        $this->assertSame(HistoriaClinica::ESTADO_RESULTADO_PARCIAL, $necropsia->historiaClinica->fresh()->estado);
+
+        // El encargado del área del complementario lo ve pendiente y lo captura igual que los demás.
+        $encargado = User::factory()->create(['es_admin' => false]);
+        foreach (['diagnosticos.agregar', 'diagnosticos.emitir'] as $clave) {
+            $encargado->permisosGranulares()->create(['clave' => $clave]);
+        }
+        $encargado->areas()->attach($bacteriologia->id);
+
+        $this->actingAs($encargado)->get(route('diagnosticos.index'))
+            ->assertInertia(fn ($page) => $page
+                ->where('analisis.data.0.id', $complementario->id)
+                ->where('analisis.data.0.origen.servicio.siglas', 'NECR1'));
+
+        $this->actingAs($encargado)
+            ->put(route('diagnosticos.guardar', $complementario), $this->datos([
+                'accion' => 'emitir',
+                'muestras' => [['cantidad' => 2, 'identificacion' => 'ORGANOS', 'resultado' => 'negativo', 'aretes' => '']],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(HistoriaClinica::ESTADO_CONCLUIDA, $necropsia->historiaClinica->fresh()->estado);
+    }
+
+    public function test_fuera_de_la_necropsia_el_resultado_por_muestra_es_obligatorio_y_no_hay_complementarios(): void
+    {
+        $muestra = $this->analisis();
+        $servicio = $this->servicioComplementario($this->area, TipoMuestra::create(['nombre' => 'ORGANOS']));
+
+        $this->actingAs($this->analista())
+            ->put(route('diagnosticos.guardar', $muestra), $this->datos([
+                'muestras' => [['cantidad' => 1, 'identificacion' => 'SUERO', 'resultado' => '', 'aretes' => '']],
+                'complementarios' => [['servicio_id' => $servicio->id, 'cantidad' => 1]],
+            ]))
+            ->assertSessionHasErrors(['muestras.0.resultado', 'complementarios']);
+
+        $this->assertSame(0, Muestra::whereNotNull('muestra_origen_id')->count());
+    }
+
+    public function test_el_tipo_de_muestra_del_complementario_debe_ser_de_su_servicio(): void
+    {
+        $necropsia = $this->necropsia();
+        $servicio = $this->servicioComplementario($this->area, TipoMuestra::create(['nombre' => 'ORGANOS']));
+        $otro = TipoMuestra::create(['nombre' => 'HECES']);
+
+        $this->actingAs($this->analista())
+            ->put(route('diagnosticos.guardar', $necropsia), $this->datos([
+                'muestras' => [],
+                'complementarios' => [['servicio_id' => $servicio->id, 'tipo_muestra_id' => $otro->id, 'cantidad' => 1]],
+            ]))
+            ->assertSessionHasErrors('complementarios.0.tipo_muestra_id');
+
+        $this->assertSame(0, $necropsia->complementarios()->count());
+    }
+
+    public function test_la_captura_de_la_necropsia_trae_sus_complementarios_y_los_servicios_para_pedir(): void
+    {
+        $necropsia = $this->necropsia();
+        $servicio = $this->servicioComplementario($this->area, TipoMuestra::create(['nombre' => 'ORGANOS']));
+        $complementario = $necropsia->historiaClinica->muestras()->create([
+            'muestra_origen_id' => $necropsia->id, 'servicio_id' => $servicio->id, 'cantidad' => 1,
+        ]);
+
+        $this->actingAs($this->analista())->get(route('diagnosticos.edit', $necropsia))
+            ->assertInertia(fn ($page) => $page
+                ->where('necropsia', true)
+                ->where('complementarios.0.id', $complementario->id)
+                // Las necropsias no se piden como complementarios.
+                ->where('serviciosComplementarios', fn ($lista) => collect($lista)->pluck('siglas')->all() === ['BACTG']));
+    }
+
+    public function test_se_quita_un_complementario_pendiente_pero_no_uno_ya_trabajado(): void
+    {
+        $necropsia = $this->necropsia();
+        $servicio = $this->servicioComplementario($this->area, TipoMuestra::create(['nombre' => 'ORGANOS']));
+        $crear = fn () => $necropsia->historiaClinica->muestras()->create([
+            'muestra_origen_id' => $necropsia->id, 'servicio_id' => $servicio->id, 'cantidad' => 1,
+        ]);
+        $user = $this->analista();
+
+        $pendiente = $crear();
+        $this->actingAs($user)->delete(route('diagnosticos.complementarios.destroy', [$necropsia, $pendiente]))
+            ->assertRedirect(route('diagnosticos.edit', $necropsia));
+        $this->assertModelMissing($pendiente);
+
+        $trabajado = $crear();
+        Diagnostico::create(['muestra_id' => $trabajado->id, 'estado' => Diagnostico::ESTADO_EN_PROCESO, 'fecha_realizacion' => '2026-10-28']);
+        $this->actingAs($user)->delete(route('diagnosticos.complementarios.destroy', [$necropsia, $trabajado]))
+            ->assertSessionHas('error');
+        $this->assertModelExists($trabajado);
+
+        // Un análisis que no es complementario de esta necropsia no se quita por aquí.
+        $ajeno = $this->otroAnalisis($necropsia);
+        $this->actingAs($user)->delete(route('diagnosticos.complementarios.destroy', [$necropsia, $ajeno]))->assertNotFound();
+    }
 }

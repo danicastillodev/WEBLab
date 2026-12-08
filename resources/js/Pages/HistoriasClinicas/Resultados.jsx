@@ -247,7 +247,7 @@ function Resultado({ diagnostico }) {
         <div className="reporte-resultado-texto">
             {(diagnostico.muestras ?? []).map((m) => (
                 <p key={m.id}>
-                    {m.cantidad} {m.identificacion}: {m.resultado}
+                    {m.cantidad} {m.identificacion}{m.resultado ? `: ${m.resultado}` : ''}
                     {m.aretes ? ` (ARETES: ${m.aretes})` : ''}
                 </p>
             ))}

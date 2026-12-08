@@ -7,6 +7,7 @@ import { listaAretes } from './_aretes';
 import { BLOQUES } from './Bloques';
 import { desgloseMuestras } from './_muestras';
 import { EstadoAnalisis } from './_estados';
+import AnalisisComplementarios from './_complementarios';
 
 const ETIQUETAS_RESULTADO = { negativo: 'Negativo', positivo: 'Positivo', sospechoso: 'Sospechoso' };
 
@@ -118,7 +119,10 @@ function EditorResultado({ valor, onChange, maximo, deshabilitado }) {
     );
 }
 
-export default function Captura({ analisis, diagnostico, perfil, resultados, maximoResultado, permisos }) {
+export default function Captura({
+    analisis, diagnostico, perfil, resultados, maximoResultado, permisos,
+    necropsia = false, complementarios = [], serviciosComplementarios = [],
+}) {
     const { flash } = usePage().props;
     const historia = analisis.historia_clinica;
     const tipoMuestra = analisis.tipo_muestra?.nombre ?? '';
@@ -136,6 +140,8 @@ export default function Captura({ analisis, diagnostico, perfil, resultados, max
         resultado: diagnostico?.resultado ?? '',
         // Datos de los bloques del perfil del área, por clave.
         extras: Object.fromEntries(perfil.bloques.map((b) => [b.clave, b.valor ?? {}])),
+        // Análisis complementarios nuevos (sólo en una necropsia).
+        complementarios: [],
     });
 
     const capturadas = data.muestras.reduce((suma, m) => suma + (parseInt(m.cantidad, 10) || 0), 0);
@@ -163,7 +169,13 @@ export default function Captura({ analisis, diagnostico, perfil, resultados, max
         // capturar muestras no falle por las filas iniciales.
         // Va por POST con _method=put: si un bloque trae archivos se envía
         // como multipart, y PHP no lee multipart en un PUT.
-        transform((d) => ({ ...d, _method: 'put', accion, muestras: d.muestras.filter((m) => !estaVacia(m)) }));
+        transform((d) => ({
+            ...d,
+            _method: 'put',
+            accion,
+            muestras: d.muestras.filter((m) => !estaVacia(m)),
+            complementarios: necropsia ? d.complementarios : [],
+        }));
         // Con éxito la captura se vuelve a montar con lo guardado (los
         // archivos recién subidos ya con su id); con errores se conserva lo
         // capturado.
@@ -235,6 +247,9 @@ export default function Captura({ analisis, diagnostico, perfil, resultados, max
                     {flash?.success && (
                         <div className="rounded-md bg-green-50 px-4 py-3 text-sm text-green-700">{flash.success}</div>
                     )}
+                    {flash?.error && (
+                        <div className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">{flash.error}</div>
+                    )}
 
                     {/* Datos fijos de la historia clínica */}
                     <section className="rounded-lg bg-white p-6 shadow-sm">
@@ -247,6 +262,11 @@ export default function Captura({ analisis, diagnostico, perfil, resultados, max
                                 <Campo etiqueta="Análisis">
                                     {analisis.servicio?.siglas && <span className="mr-1 text-gray-500">{analisis.servicio.siglas}</span>}
                                     {analisis.servicio?.descripcion}
+                                    {analisis.origen?.servicio && (
+                                        <span className="mt-0.5 block text-xs text-indigo-700">
+                                            Complementario de {analisis.origen.servicio.siglas} — {analisis.origen.servicio.descripcion}
+                                        </span>
+                                    )}
                                 </Campo>
                             </div>
                             <Campo etiqueta="Especie">{historia?.especie?.nombre}</Campo>
@@ -309,7 +329,7 @@ export default function Captura({ analisis, diagnostico, perfil, resultados, max
                                     <tr>
                                         <th className={`${th} w-24`}>Cantidad</th>
                                         <th className={th}>Tipo</th>
-                                        <th className={`${th} w-40`}>Resultado</th>
+                                        <th className={`${th} w-40`}>Resultado{necropsia && <span className="ml-1 normal-case text-gray-400">(opcional)</span>}</th>
                                         <th className={th}>Identificadores</th>
                                         {editable && <th className="w-10" />}
                                     </tr>
@@ -390,6 +410,19 @@ export default function Captura({ analisis, diagnostico, perfil, resultados, max
                         </div>
 
                         {bloquesEn('despues_del_resultado')}
+
+                        {necropsia && (
+                            <AnalisisComplementarios
+                                analisis={analisis}
+                                existentes={complementarios}
+                                servicios={serviciosComplementarios}
+                                nuevos={data.complementarios}
+                                onChange={(lista) => setData('complementarios', lista)}
+                                errores={errors}
+                                editable={editable}
+                                celda={celda}
+                            />
+                        )}
 
                         <div className="mt-6 flex flex-wrap items-end gap-3 border-t border-gray-200 pt-4">
                             <div className="flex flex-col items-start gap-3">
