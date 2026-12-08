@@ -38,6 +38,15 @@ class Servicio extends Model
         'independiente' => 'boolean',
     ];
 
+    /**
+     * Si es una necropsia (siglas NECR...): en su diagnóstico se agregan
+     * análisis complementarios y el resultado de cada muestra es opcional.
+     */
+    public function esNecropsia(): bool
+    {
+        return str_starts_with(mb_strtoupper((string) $this->siglas), 'NECR');
+    }
+
     /** Si es un PCR de influenza aviar: su hoja de resultados lleva el QR de validación. */
     public function esInfluenzaAviarPcr(): bool
     {

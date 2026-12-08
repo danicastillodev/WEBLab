@@ -57,9 +57,10 @@ class DiagnosticosController extends Controller
         $areas = self::areasDe($user);
         $servicios = Servicio::whereIn('area_id', $areas->pluck('id'))
             ->orderBy('descripcion')
-            ->get(['id', 'siglas', 'descripcion']);
+            ->get(['id', 'siglas', 'descripcion', 'area_id']);
 
         $filtros = [
+            'area_id' => (string) $request->input('area_id', ''),
             'estado' => (string) $request->input('estado', ''),
             'numero_caso' => (string) $request->input('numero_caso', ''),
             'servicio_id' => (string) $request->input('servicio_id', ''),
@@ -81,6 +82,9 @@ class DiagnosticosController extends Controller
         if (! $servicios->contains('id', (int) $filtros['servicio_id'])) {
             $filtros['servicio_id'] = '';
         }
+        if (! $areas->contains('id', (int) $filtros['area_id'])) {
+            $filtros['area_id'] = '';
+        }
 
         $inicio = ! $request->has('estado');
         $estado = $inicio ? Diagnostico::ESTADO_PENDIENTE : $filtros['estado'];
@@ -88,14 +92,20 @@ class DiagnosticosController extends Controller
         $analisis = Muestra::query()
             ->with([
                 'historiaClinica:id,numero_caso,fecha_recepcion',
-                'servicio:id,siglas,descripcion',
-                // Para desglosar la cantidad por tipo de muestra.
-                'tiposMuestra:id,nombre',
+                'servicio:id,siglas,descripcion,area_id',
+                'servicio.area:id,nombre',
                 'diagnostico:id,muestra_id,estado,fecha_realizacion,fecha_emision,created_by',
                 'diagnostico.creadoPor:id,name',
+                // Un complementario dice de qué necropsia salió.
+                'origen:id,servicio_id',
+                'origen.servicio:id,siglas',
             ])
             ->whereIn('servicio_id', $servicios->pluck('id'))
             ->when($filtros['servicio_id'] !== '', fn ($q) => $q->where('servicio_id', (int) $filtros['servicio_id']))
+            ->when($filtros['area_id'] !== '', fn ($q) => $q->whereIn(
+                'servicio_id',
+                $servicios->where('area_id', (int) $filtros['area_id'])->pluck('id'),
+            ))
             // Los análisis de una historia cancelada ya no se trabajan.
             ->whereHas('historiaClinica', fn (Builder $h) => $h
                 ->where('estado', '!=', HistoriaClinica::ESTADO_CANCELADA)
@@ -118,6 +128,7 @@ class DiagnosticosController extends Controller
             // Recién entrado: filtros vacíos, pero sólo pendientes.
             'soloPendientes' => $inicio,
             'tieneAreas' => $areas->isNotEmpty(),
+            'areas' => $areas,
             'servicios' => $servicios,
         ]);
     }
@@ -141,10 +152,13 @@ class DiagnosticosController extends Controller
             'tiposMuestra:id,nombre',
             'diagnostico.muestras',
             'diagnostico.creadoPor:id,name',
+            'origen:id,servicio_id',
+            'origen.servicio:id,siglas,descripcion',
         ]);
 
         $diagnostico = $muestra->diagnostico;
         $perfil = $this->perfilDe($muestra);
+        $necropsia = (bool) $muestra->servicio?->esNecropsia();
 
         return Inertia::render('Diagnosticos/Captura', [
             'analisis' => $muestra,
@@ -161,6 +175,11 @@ class DiagnosticosController extends Controller
                 ], $perfil->bloques()),
             ],
             'resultados' => Diagnostico::RESULTADOS,
+            // En una necropsia el resultado de cada muestra es opcional y se
+            // agregan análisis complementarios para otras áreas.
+            'necropsia' => $necropsia,
+            'complementarios' => $necropsia ? $this->complementariosDe($muestra) : [],
+            'serviciosComplementarios' => $necropsia ? $this->serviciosComplementarios() : [],
             'maximoResultado' => Diagnostico::MAXIMO_RESULTADO,
             'permisos' => [
                 'guardar' => $this->puedeGuardar($user, $diagnostico),
@@ -190,6 +209,8 @@ class DiagnosticosController extends Controller
         $validated = $this->validarDiagnostico($request, $muestra, $emitir, $perfil, $bloques);
 
         DB::transaction(function () use ($muestra, $diagnostico, $validated, $emitir, $user, $bloques) {
+            $this->crearComplementarios($muestra, $validated['complementarios']);
+
             $diagnostico ??= new Diagnostico(['muestra_id' => $muestra->id, 'created_by' => $user->id]);
 
             $diagnostico->fill([
@@ -330,6 +351,7 @@ class DiagnosticosController extends Controller
         $request->mergeIfMissing(['muestras' => []]);
 
         $fechaToma = $muestra->historiaClinica?->fecha_muestra;
+        $necropsia = (bool) $muestra->servicio?->esNecropsia();
 
         $validated = $request->validate([
             'fecha_realizacion' => array_filter([
@@ -339,11 +361,18 @@ class DiagnosticosController extends Controller
             'muestras' => [$emitir && $perfil->requiereMuestras() ? 'required' : 'present', 'array'],
             'muestras.*.cantidad' => ['required', 'integer', 'min:1'],
             'muestras.*.identificacion' => ['required', 'string', 'max:150'],
-            'muestras.*.resultado' => ['required', Rule::in(Diagnostico::RESULTADOS)],
+            // En una necropsia no hace falta decir positivo, negativo, etc.
+            'muestras.*.resultado' => [$necropsia ? 'nullable' : 'required', Rule::in(Diagnostico::RESULTADOS)],
             'muestras.*.aretes' => ['nullable', 'string', 'max:15000'],
             // Tope del HTML para no guardar basura; el límite real (16,000) es
             // sobre el texto sin formato y se revisa abajo.
             'resultado' => ['nullable', 'string', 'max:100000'],
+            // Análisis complementarios nuevos; sólo en una necropsia.
+            'complementarios' => [$necropsia ? 'nullable' : 'prohibited', 'array'],
+            'complementarios.*.servicio_id' => ['required', 'integer', Rule::exists('servicios', 'id')->where('activo', true)],
+            'complementarios.*.cantidad' => ['required', 'integer', 'min:1'],
+            'complementarios.*.tipo_muestra_id' => ['nullable', 'integer', 'exists:tipo_muestras,id'],
+            'complementarios.*.notas' => ['nullable', 'string', 'max:1000'],
             // Cada bloque del perfil valida lo suyo bajo extras.{clave}.
             ...collect($bloques)
                 ->flatMap(fn (Bloque $bloque) => collect($bloque->reglas($emitir, $muestra))
@@ -356,6 +385,10 @@ class DiagnosticosController extends Controller
             'muestras.*.identificacion.required' => 'Falta el tipo.',
             'muestras.*.resultado.required' => 'Elige el resultado.',
             'muestras.*.aretes.max' => 'Los identificadores no pueden pasar de :max caracteres.',
+            'complementarios.*.servicio_id.required' => 'Elige el análisis complementario.',
+            'complementarios.*.servicio_id.exists' => 'El análisis complementario no existe o está inactivo.',
+            'complementarios.*.cantidad.required' => 'Falta la cantidad del análisis complementario.',
+            'complementarios.*.cantidad.min' => 'La cantidad debe ser al menos 1.',
             ...$this->mensajesDe($bloques),
         ]);
 
@@ -377,6 +410,9 @@ class DiagnosticosController extends Controller
         if ($erroresAretes->isNotEmpty()) {
             throw ValidationException::withMessages($erroresAretes->all());
         }
+
+        $complementarios = array_values($validated['complementarios'] ?? []);
+        $this->validarTiposComplementarios($complementarios);
 
         $resultado = $this->limpiarResultado($validated['resultado'] ?? null);
 
@@ -400,13 +436,125 @@ class DiagnosticosController extends Controller
                 ->map(fn ($m) => [
                     'cantidad' => (int) $m['cantidad'],
                     'identificacion' => $m['identificacion'],
-                    'resultado' => $m['resultado'],
+                    'resultado' => $m['resultado'] ?? null,
                     'aretes' => $m['aretes'] ?? null,
                 ])
                 ->values()
                 ->all(),
             'extras' => $validated['extras'] ?? [],
+            'complementarios' => $complementarios,
         ];
+    }
+
+    /**
+     * El tipo de muestra de un complementario tiene que ser de los que se
+     * eligieron para su servicio en el catálogo de análisis.
+     *
+     * @param  list<array<string, mixed>>  $complementarios
+     */
+    private function validarTiposComplementarios(array $complementarios): void
+    {
+        $permitidos = DB::table('servicio_tipo_muestra')
+            ->whereIn('servicio_id', array_column($complementarios, 'servicio_id'))
+            ->get(['servicio_id', 'tipo_muestra_id'])
+            ->groupBy('servicio_id');
+
+        $errores = [];
+        foreach ($complementarios as $i => $c) {
+            $tipo = $c['tipo_muestra_id'] ?? null;
+            if ($tipo && ! ($permitidos[$c['servicio_id']] ?? collect())->contains('tipo_muestra_id', (int) $tipo)) {
+                $errores["complementarios.{$i}.tipo_muestra_id"] = 'El tipo de muestra no corresponde al análisis complementario.';
+            }
+        }
+
+        if ($errores !== []) {
+            throw ValidationException::withMessages($errores);
+        }
+    }
+
+    /**
+     * Da de alta los análisis complementarios en la misma historia clínica,
+     * ligados a la necropsia. Quedan pendientes para el área de su servicio.
+     *
+     * @param  list<array<string, mixed>>  $complementarios
+     */
+    private function crearComplementarios(Muestra $muestra, array $complementarios): void
+    {
+        foreach ($complementarios as $c) {
+            $tipo = $c['tipo_muestra_id'] ?? null;
+
+            $nuevo = $muestra->historiaClinica->muestras()->create([
+                'muestra_origen_id' => $muestra->id,
+                'servicio_id' => $c['servicio_id'],
+                'cantidad' => $c['cantidad'],
+                'tipo_muestra_id' => $tipo,
+                'notas' => $c['notas'] ?? null,
+            ]);
+
+            if ($tipo) {
+                $nuevo->tiposMuestra()->sync([$tipo => ['orden' => 0, 'cantidad' => $c['cantidad']]]);
+            }
+        }
+    }
+
+    /**
+     * Quita un análisis complementario que todavía no se trabaja (sin
+     * diagnóstico) ni se ha facturado.
+     */
+    public function quitarComplementario(Request $request, Muestra $muestra, Muestra $complementario): RedirectResponse
+    {
+        $user = $request->user();
+        $this->autorizarAnalisis($user, $muestra);
+        abort_unless($complementario->muestra_origen_id === $muestra->id, 404);
+
+        $diagnostico = $muestra->diagnostico;
+        abort_unless($this->puedeGuardar($user, $diagnostico) || $this->puedeEmitir($user, $diagnostico), 403);
+
+        if ($complementario->diagnostico()->exists()) {
+            return back()->with('error', 'El análisis complementario ya se está trabajando; cancélalo desde su captura.');
+        }
+        if (DB::table('nota_pago_conceptos')->where('muestra_id', $complementario->id)->exists()) {
+            return back()->with('error', 'El análisis complementario ya está en una nota de pago.');
+        }
+
+        DB::transaction(function () use ($muestra, $complementario) {
+            $complementario->delete();
+            $muestra->historiaClinica->actualizarEstadoPorDiagnosticos();
+        });
+
+        return redirect()->route('diagnosticos.edit', $muestra)->with('success', 'Análisis complementario quitado.');
+    }
+
+    /** Complementarios ya agregados a la necropsia, con su estado. */
+    private function complementariosDe(Muestra $muestra): Collection
+    {
+        return $muestra->complementarios()
+            ->with([
+                'servicio:id,siglas,descripcion,area_id',
+                'servicio.area:id,nombre',
+                'tiposMuestra:id,nombre',
+                'tipoMuestra:id,nombre',
+                'diagnostico:id,muestra_id,estado',
+            ])
+            ->orderBy('id')
+            ->get(['id', 'muestra_origen_id', 'servicio_id', 'cantidad', 'tipo_muestra_id', 'notas']);
+    }
+
+    /**
+     * Servicios activos que se pueden pedir como complementarios (todos
+     * menos las necropsias), cada uno con sus tipos de muestra del catálogo.
+     */
+    private function serviciosComplementarios(): Collection
+    {
+        return Servicio::where('activo', true)
+            ->with([
+                'area:id,nombre',
+                'tiposMuestra' => fn ($q) => $q->orderBy('nombre')->select('tipo_muestras.id', 'tipo_muestras.nombre'),
+            ])
+            ->orderBy('descripcion')
+            ->get(['id', 'siglas', 'descripcion', 'area_id'])
+            ->reject(fn (Servicio $s) => $s->esNecropsia())
+            ->values();
     }
 
     /**

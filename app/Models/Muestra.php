@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Muestra extends Model
@@ -32,6 +33,7 @@ class Muestra extends Model
 
     protected $fillable = [
         'historia_clinica_id',
+        'muestra_origen_id',
         'prueba_id',
         'servicio_id',
         'producto_id',
@@ -80,5 +82,17 @@ class Muestra extends Model
     public function diagnostico(): HasOne
     {
         return $this->hasOne(Diagnostico::class);
+    }
+
+    /** Análisis (necropsia) desde cuyo diagnóstico se agregó este complementario. */
+    public function origen(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'muestra_origen_id');
+    }
+
+    /** Análisis complementarios agregados desde el diagnóstico de esta necropsia. */
+    public function complementarios(): HasMany
+    {
+        return $this->hasMany(self::class, 'muestra_origen_id');
     }
 }

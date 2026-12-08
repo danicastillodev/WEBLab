@@ -5,7 +5,6 @@ import { Head, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { formatFechaHora } from '@/utils/fechas';
 import { ESTADOS_ANALISIS, EstadoAnalisis } from './_estados';
-import { desgloseMuestras } from './_muestras';
 
 const soloFecha = (valor) => formatFechaHora(valor?.slice(0, 10));
 
@@ -13,7 +12,7 @@ const soloFecha = (valor) => formatFechaHora(valor?.slice(0, 10));
 // Al entrar los filtros están vacíos pero sólo se listan los pendientes;
 // "Todos" quita esa restricción. Al pulsar una fila se abre la captura del
 // diagnóstico de ese análisis.
-export default function Index({ analisis, filtros, soloPendientes, tieneAreas, servicios }) {
+export default function Index({ analisis, filtros, soloPendientes, tieneAreas, areas = [], servicios }) {
     const { flash } = usePage().props;
 
     const [form, setForm] = useState({
@@ -22,9 +21,13 @@ export default function Index({ analisis, filtros, soloPendientes, tieneAreas, s
         fecha_desde: filtros.fecha_desde ?? '',
         fecha_hasta: filtros.fecha_hasta ?? '',
         servicio_id: filtros.servicio_id ?? '',
+        area_id:     filtros.area_id     ?? '',
     });
 
-    const opcionesServicio = servicios.map((s) => ({
+    // Con un área elegida, el selector de análisis sólo ofrece los de esa área.
+    const opcionesServicio = servicios
+        .filter((s) => !form.area_id || String(s.area_id) === String(form.area_id))
+        .map((s) => ({
         value: s.id,
         label: s.siglas ? `${s.siglas} — ${s.descripcion}` : s.descripcion,
     }));
@@ -41,7 +44,7 @@ export default function Index({ analisis, filtros, soloPendientes, tieneAreas, s
     // Se manda el estado vacío (no omitido): sin el parámetro el controlador
     // vuelve a filtrar por pendientes.
     function todos() {
-        const vacio = { estado: '', numero_caso: '', servicio_id: '', fecha_desde: '', fecha_hasta: '' };
+        const vacio = { estado: '', numero_caso: '', area_id: '', servicio_id: '', fecha_desde: '', fecha_hasta: '' };
         setForm(vacio);
         router.get(route('diagnosticos.index'), vacio, { preserveState: true, replace: true });
     }
@@ -80,7 +83,7 @@ export default function Index({ analisis, filtros, soloPendientes, tieneAreas, s
 
                     {/* Filtros */}
                     <form onSubmit={buscar} className="mb-4 rounded-lg bg-white p-4 shadow-sm">
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                             <div>
                                 <label className="mb-1 block text-xs font-medium text-gray-600">Status</label>
                                 <select name="estado" value={form.estado} onChange={handleChange} className={inputClass}>
@@ -119,6 +122,26 @@ export default function Index({ analisis, filtros, soloPendientes, tieneAreas, s
                                 />
                             </div>
                             <div className="sm:col-span-2">
+                                <label className="mb-1 block text-xs font-medium text-gray-600">Área</label>
+                                <select
+                                    name="area_id"
+                                    value={form.area_id}
+                                    onChange={(e) => {
+                                        const area = e.target.value;
+                                        // Un análisis de otra área ya no aplica.
+                                        setForm((prev) => {
+                                            const servicio = servicios.find((s) => String(s.id) === String(prev.servicio_id));
+                                            const sigue = !area || !servicio || String(servicio.area_id) === area;
+                                            return { ...prev, area_id: area, servicio_id: sigue ? prev.servicio_id : '' };
+                                        });
+                                    }}
+                                    className={inputClass}
+                                >
+                                    <option value="">Todas</option>
+                                    {areas.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
+                                </select>
+                            </div>
+                            <div className="sm:col-span-2">
                                 <label className="mb-1 block text-xs font-medium text-gray-600">Análisis</label>
                                 <ComboboxSelect
                                     value={form.servicio_id}
@@ -153,11 +176,11 @@ export default function Index({ analisis, filtros, soloPendientes, tieneAreas, s
                             <thead className="bg-gray-50">
                                 <tr>
                                     <th className={th}>Caso</th>
+                                    <th className={th}>Área</th>
                                     <th className={th}>Tipo</th>
                                     <th className={th}>Fecha Recepción</th>
                                     <th className={th}>Fecha Realización</th>
                                     <th className={th}>Fecha Emisión</th>
-                                    <th className={th}>Muestras</th>
                                     <th className={th}>Análisis</th>
                                     <th className={th}>Status</th>
                                     <th className={th}>Usuario</th>
@@ -181,15 +204,18 @@ export default function Index({ analisis, filtros, soloPendientes, tieneAreas, s
                                             className="cursor-pointer hover:bg-gray-50"
                                         >
                                             <td className="px-6 py-4 text-sm text-gray-900">{historia?.numero_caso ?? '—'}</td>
-                                            <td className="px-6 py-4 text-sm text-gray-500">{m.servicio?.siglas ?? '—'}</td>
+                                            <td className="px-6 py-4 text-sm text-gray-500">{m.servicio?.area?.nombre ?? '—'}</td>
+                                            <td className="px-6 py-4 text-sm text-gray-500">
+                                                {m.servicio?.siglas ?? '—'}
+                                                {m.origen?.servicio && (
+                                                    <span className="block text-xs text-indigo-700" title="Análisis complementario">
+                                                        Compl. de {m.origen.servicio.siglas}
+                                                    </span>
+                                                )}
+                                            </td>
                                             <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">{soloFecha(historia?.fecha_recepcion)}</td>
                                             <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">{soloFecha(diagnostico?.fecha_realizacion)}</td>
                                             <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">{soloFecha(diagnostico?.fecha_emision)}</td>
-                                            <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500">
-                                                {desgloseMuestras(m).map((d, i) => (
-                                                    <div key={i}>{[d.cantidad, d.tipo].filter(Boolean).join(' ')}</div>
-                                                ))}
-                                            </td>
                                             <td className="max-w-xs truncate px-6 py-4 text-sm text-gray-900" title={m.servicio?.descripcion}>
                                                 {m.servicio?.descripcion ?? '—'}
                                             </td>

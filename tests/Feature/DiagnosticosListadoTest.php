@@ -165,6 +165,29 @@ class DiagnosticosListadoTest extends TestCase
         );
     }
 
+    public function test_filtra_por_area_sin_salirse_de_las_areas_del_usuario(): void
+    {
+        $serologia = Area::create(['nombre' => 'Serología']);
+        $virologia = Area::create(['nombre' => 'Virología']);
+        $ajena = Area::create(['nombre' => 'Patología']);
+        $deSerologia = $this->analisis($serologia);
+        $deVirologia = $this->analisis($virologia);
+        $this->analisis($ajena);
+        $user = $this->usuarioConAreas($serologia, $virologia);
+
+        $this->assertSame([$deVirologia->id], $this->idsListados($user, ['area_id' => $virologia->id]));
+
+        // Las opciones del filtro son sólo las áreas del usuario.
+        $props = $this->actingAs($user)->get(route('diagnosticos.index'))->viewData('page')['props'];
+        $this->assertSame(['Serología', 'Virología'], array_column($props['areas'], 'nombre'));
+
+        // Un área que no es suya se ignora.
+        $this->assertEqualsCanonicalizing(
+            [$deSerologia->id, $deVirologia->id],
+            $this->idsListados($user, ['area_id' => $ajena->id]),
+        );
+    }
+
     public function test_filtra_por_numero_de_caso(): void
     {
         $area = Area::create(['nombre' => 'Serología']);
@@ -204,7 +227,7 @@ class DiagnosticosListadoTest extends TestCase
         $this->assertCount(3, $this->idsListados($user, ['fecha_desde' => 'ayer']));
     }
 
-    public function test_un_analisis_con_varios_tipos_es_un_solo_registro_con_su_desglose(): void
+    public function test_un_analisis_con_varios_tipos_es_un_solo_registro_con_su_area(): void
     {
         $area = Area::create(['nombre' => 'Bacteriología']);
         $muestra = $this->analisis($area);
@@ -222,9 +245,6 @@ class DiagnosticosListadoTest extends TestCase
             ->viewData('page')['props']['analisis']['data'];
 
         $this->assertCount(1, $fila);
-        $this->assertSame(
-            [['SUERO SANGUINEO', 3], ['HECES', 2]],
-            array_map(fn ($t) => [$t['nombre'], $t['pivot']['cantidad']], $fila[0]['tipos_muestra']),
-        );
+        $this->assertSame('Bacteriología', $fila[0]['servicio']['area']['nombre']);
     }
 }
