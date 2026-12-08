@@ -85,7 +85,7 @@ export default function Show({ historia }) {
                                 href={route('historias-clinicas.resultados', historia.id)}
                                 className="whitespace-nowrap rounded-md border border-green-300 px-3 py-2 text-sm text-green-700 hover:bg-green-50"
                             >
-                                Imprimir resultados
+                                Resultados
                             </Link>
                         )}
                         <a

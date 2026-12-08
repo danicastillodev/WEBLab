@@ -3,6 +3,7 @@ import axios from 'axios';
 import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import DetalleDiagnostico from './_detalleDiagnostico';
+import SinPermisoImprimir, { MENSAJE_SIN_PERMISO } from '@/Components/SinPermisoImprimir';
 
 /**
  * Hoja de resultados (formato F070), tamaño carta. Como el ticket, lleva su
@@ -421,7 +422,7 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
  * botón Imprimir registra la impresión (suma uno al número de impresión) y
  * luego abre el diálogo de impresión con la hoja ya actualizada.
  */
-export default function Resultados({ historia, muestra, numero, total, datosGenerales, usuario, fechaImpresion }) {
+export default function Resultados({ historia, muestra, numero, total, datosGenerales, usuario, fechaImpresion, puedeImprimir = false }) {
     const [impresion, setImpresion] = useState({
         impresiones: muestra.diagnostico?.impresiones ?? 0,
         fechaImpresion,
@@ -464,16 +465,21 @@ export default function Resultados({ historia, muestra, numero, total, datosGene
                     ← Volver a los análisis
                 </Link>
                 <span className="text-sm font-medium text-gray-500">Vista previa</span>
-                <button
-                    type="button"
-                    onClick={imprimir}
-                    disabled={imprimiendo}
-                    className="rounded-md bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-50"
-                >
-                    {imprimiendo ? 'Imprimiendo…' : 'Imprimir'}
-                </button>
+                {puedeImprimir ? (
+                    <button
+                        type="button"
+                        onClick={imprimir}
+                        disabled={imprimiendo}
+                        className="rounded-md bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-50"
+                    >
+                        {imprimiendo ? 'Imprimiendo…' : 'Imprimir'}
+                    </button>
+                ) : (
+                    <span className="text-sm text-gray-500">{MENSAJE_SIN_PERMISO}</span>
+                )}
                 {error && <span className="text-sm text-red-600">{error}</span>}
             </div>
+            {!puedeImprimir && <SinPermisoImprimir />}
 
             <div className="reporte-fondo">
                 <Hoja
