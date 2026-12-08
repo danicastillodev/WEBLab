@@ -552,7 +552,7 @@ class HistoriasClinicasController extends Controller
         return redirect()->route('historias-clinicas.index')->with('success', 'Historia clínica cancelada.');
     }
 
-    public function ticket(HistoriaClinica $historiaClinica): Response
+    public function ticket(Request $request, HistoriaClinica $historiaClinica): Response
     {
         return Inertia::render('HistoriasClinicas/Ticket', [
             'historia' => $historiaClinica->load([
@@ -564,6 +564,8 @@ class HistoriasClinicasController extends Controller
                 'muestras.tiposMuestra:id,nombre',
             ]),
             'datosGenerales' => DatosGeneral::first(),
+            // Sin el permiso de imprimir, el ticket se ve sólo como vista previa.
+            'puedeImprimir' => $request->user()->tienePermisoGranular(ReporteResultadosController::PERMISO_IMPRIMIR),
         ]);
     }
 

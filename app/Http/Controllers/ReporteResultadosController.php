@@ -20,6 +20,12 @@ use Inertia\Response;
  */
 class ReporteResultadosController extends Controller
 {
+    /**
+     * Imprimir resultados (y el ticket) es un permiso aparte de ver las
+     * historias: sin él se llega hasta la vista previa.
+     */
+    public const PERMISO_IMPRIMIR = 'historias-clinicas.imprimir_resultado';
+
     /** Pantalla con los análisis de la historia para elegir cuál imprimir. */
     public function index(HistoriaClinica $historiaClinica): Response
     {
@@ -47,7 +53,8 @@ class ReporteResultadosController extends Controller
 
     /**
      * Vista previa de la hoja de un análisis emitido. Verla no cuenta como
-     * impresión: eso lo hace imprimir(), desde el botón de la vista previa.
+     * impresión: eso lo hace imprimir(), desde el botón de la vista previa,
+     * que sólo aparece con el permiso de imprimir.
      */
     public function show(Request $request, HistoriaClinica $historiaClinica, Muestra $muestra): Response
     {
@@ -102,6 +109,7 @@ class ReporteResultadosController extends Controller
             'datosGenerales' => DatosGeneral::with(['municipio:id,nombre', 'estado:id,nombre'])->first(),
             'usuario' => $request->user()->username ?? $request->user()->name,
             'fechaImpresion' => now()->format('d/m/Y H:i'),
+            'puedeImprimir' => $request->user()->tienePermisoGranular(self::PERMISO_IMPRIMIR),
         ]);
     }
 
@@ -110,8 +118,10 @@ class ReporteResultadosController extends Controller
      * de impresión. La historia queda impresa del todo cuando cada análisis
      * no cancelado se ha impreso al menos una vez; si no, en parte.
      */
-    public function imprimir(HistoriaClinica $historiaClinica, Muestra $muestra): JsonResponse
+    public function imprimir(Request $request, HistoriaClinica $historiaClinica, Muestra $muestra): JsonResponse
     {
+        abort_unless($request->user()->tienePermisoGranular(self::PERMISO_IMPRIMIR), 403, 'No tiene permiso para imprimir.');
+
         $this->asegurarEmitido($historiaClinica, $muestra);
 
         DB::transaction(function () use ($historiaClinica, $muestra) {

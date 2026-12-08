@@ -49,7 +49,9 @@ return [
         'historias-clinicas' => [
             'etiqueta' => 'Historias Clínicas',
             'permisos' => [
-                'historias-clinicas.imprimir_resultado' => 'Imprimir resultado',
+                // Imprimir la hoja de resultados y el ticket. Sin este permiso
+                // sólo se llega a la vista previa.
+                'historias-clinicas.imprimir_resultado' => 'Imprimir resultados y ticket',
                 'historias-clinicas.reimprimir_resultado' => 'Reimprimir resultados',
             ],
         ],

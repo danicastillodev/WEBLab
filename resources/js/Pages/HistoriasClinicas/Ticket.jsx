@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { useEffect } from 'react';
 import { formatFechaHoraISO } from '@/utils/fechas';
+import SinPermisoImprimir, { MENSAJE_SIN_PERMISO } from '@/Components/SinPermisoImprimir';
 
 /**
  * Medidas del rollo de la impresora térmica de tickets: 7.5 cm de ancho fijo.
@@ -109,10 +110,12 @@ const ESTILOS = `
 `;
 
 /** "2026-08-25" (o un ISO completo) → "25/08/2026", sin desfase de zona horaria. */
-export default function Ticket({ historia, datosGenerales }) {
+export default function Ticket({ historia, datosGenerales, puedeImprimir = false }) {
+    // Con permiso de imprimir, el ticket se manda a imprimir al abrirse; sin
+    // él, la página es sólo una vista previa.
     useEffect(() => {
-        window.print();
-    }, []);
+        if (puedeImprimir) window.print();
+    }, [puedeImprimir]);
 
     const caso = historia.numero_caso;
     const propietario = [historia.propietario?.nombre, historia.propietario?.apellidos]
@@ -132,14 +135,19 @@ export default function Ticket({ historia, datosGenerales }) {
                 >
                     ← Volver a historias clínicas
                 </Link>
-                <button
-                    type="button"
-                    onClick={() => window.print()}
-                    className="rounded-md bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"
-                >
-                    Imprimir
-                </button>
+                {puedeImprimir ? (
+                    <button
+                        type="button"
+                        onClick={() => window.print()}
+                        className="rounded-md bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"
+                    >
+                        Imprimir
+                    </button>
+                ) : (
+                    <span className="text-sm text-gray-500">{MENSAJE_SIN_PERMISO}</span>
+                )}
             </div>
+            {!puedeImprimir && <SinPermisoImprimir />}
 
             <div className="ticket-hoja flex justify-center bg-gray-100 py-6">
                 <div className="ticket border border-gray-300 shadow-sm">
