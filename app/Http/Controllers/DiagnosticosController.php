@@ -82,7 +82,8 @@ class DiagnosticosController extends Controller
         if (! $servicios->contains('id', (int) $filtros['servicio_id'])) {
             $filtros['servicio_id'] = '';
         }
-        if (! $areas->contains('id', (int) $filtros['area_id'])) {
+        // Con una sola área el filtro no se ofrece.
+        if ($areas->count() < 2 || ! $areas->contains('id', (int) $filtros['area_id'])) {
             $filtros['area_id'] = '';
         }
 
@@ -525,7 +526,11 @@ class DiagnosticosController extends Controller
         return redirect()->route('diagnosticos.edit', $muestra)->with('success', 'Análisis complementario quitado.');
     }
 
-    /** Complementarios ya agregados a la necropsia, con su estado. */
+    /**
+     * Complementarios ya agregados a la necropsia, con su estado. De los
+     * emitidos viene también el resultado, para consultarlo desde aquí; de
+     * los que siguen en proceso, sólo el estado.
+     */
     private function complementariosDe(Muestra $muestra): Collection
     {
         return $muestra->complementarios()
@@ -534,10 +539,19 @@ class DiagnosticosController extends Controller
                 'servicio.area:id,nombre',
                 'tiposMuestra:id,nombre',
                 'tipoMuestra:id,nombre',
-                'diagnostico:id,muestra_id,estado',
+                'diagnostico:id,muestra_id,estado,fecha_realizacion,fecha_emision,resultado,extras,emitido_por',
+                'diagnostico.muestras',
+                'diagnostico.emisor:id,name',
             ])
             ->orderBy('id')
-            ->get(['id', 'muestra_origen_id', 'servicio_id', 'cantidad', 'tipo_muestra_id', 'notas']);
+            ->get(['id', 'muestra_origen_id', 'servicio_id', 'cantidad', 'tipo_muestra_id', 'notas'])
+            ->each(function (Muestra $complementario) {
+                $diagnostico = $complementario->diagnostico;
+                if ($diagnostico && $diagnostico->estado !== Diagnostico::ESTADO_EMITIDO) {
+                    $diagnostico->setRelations([])
+                        ->makeHidden(['fecha_realizacion', 'fecha_emision', 'resultado', 'extras', 'emitido_por']);
+                }
+            });
     }
 
     /**

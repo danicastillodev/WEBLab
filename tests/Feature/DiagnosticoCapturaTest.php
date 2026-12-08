@@ -1086,4 +1086,39 @@ class DiagnosticoCapturaTest extends TestCase
         $ajeno = $this->otroAnalisis($necropsia);
         $this->actingAs($user)->delete(route('diagnosticos.complementarios.destroy', [$necropsia, $ajeno]))->assertNotFound();
     }
+
+    public function test_la_necropsia_trae_el_resultado_de_sus_complementarios_emitidos_y_no_de_los_en_proceso(): void
+    {
+        $necropsia = $this->necropsia();
+        $servicio = $this->servicioComplementario($this->area, TipoMuestra::create(['nombre' => 'ORGANOS']));
+        $crear = fn () => $necropsia->historiaClinica->muestras()->create([
+            'muestra_origen_id' => $necropsia->id, 'servicio_id' => $servicio->id, 'cantidad' => 1,
+        ]);
+        $emisor = User::factory()->create(['name' => 'Bacterióloga']);
+
+        $emitido = $crear();
+        $diagnostico = Diagnostico::create([
+            'muestra_id' => $emitido->id, 'estado' => Diagnostico::ESTADO_EMITIDO, 'fecha_realizacion' => '2026-10-28',
+            'fecha_emision' => now(), 'emitido_por' => $emisor->id, 'resultado' => '<p>Se aisló E. coli</p>',
+        ]);
+        $diagnostico->muestras()->create(['cantidad' => 1, 'identificacion' => 'ORGANOS', 'resultado' => 'positivo']);
+
+        $enProceso = $crear();
+        Diagnostico::create([
+            'muestra_id' => $enProceso->id, 'estado' => Diagnostico::ESTADO_EN_PROCESO, 'fecha_realizacion' => '2026-10-28',
+            'resultado' => '<p>Borrador</p>',
+        ]);
+
+        $complementarios = $this->actingAs($this->analista())->get(route('diagnosticos.edit', $necropsia))
+            ->assertOk()
+            ->viewData('page')['props']['complementarios'];
+
+        $this->assertSame('<p>Se aisló E. coli</p>', $complementarios[0]['diagnostico']['resultado']);
+        $this->assertSame('Bacterióloga', $complementarios[0]['diagnostico']['emisor']['name']);
+        $this->assertSame('positivo', $complementarios[0]['diagnostico']['muestras'][0]['resultado']);
+
+        $this->assertSame(Diagnostico::ESTADO_EN_PROCESO, $complementarios[1]['diagnostico']['estado']);
+        $this->assertArrayNotHasKey('resultado', $complementarios[1]['diagnostico']);
+        $this->assertArrayNotHasKey('muestras', $complementarios[1]['diagnostico']);
+    }
 }

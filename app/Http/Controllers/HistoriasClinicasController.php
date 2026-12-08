@@ -53,7 +53,13 @@ class HistoriasClinicasController extends Controller
         $estado = in_array($estado, HistoriaClinica::ESTADOS, true) ? $estado : '';
         $impreso = in_array($impreso, HistoriaClinica::IMPRESOS, true) ? $impreso : '';
 
-        $historias = HistoriaClinica::with(['propietario', 'creadoPor'])
+        $historias = HistoriaClinica::with([
+            'propietario',
+            'creadoPor',
+            // La columna "Análisis" del listado muestra la clave de cada uno.
+            'muestras' => fn ($q) => $q->orderBy('id')->select('id', 'historia_clinica_id', 'servicio_id'),
+            'muestras.servicio:id,clave',
+        ])
             // El botón de imprimir resultados sale en cuanto hay un análisis emitido.
             ->withExists(['muestras as tiene_resultados' => fn ($q) => $q
                 ->whereHas('diagnostico', fn ($d) => $d->where('estado', Diagnostico::ESTADO_EMITIDO))])

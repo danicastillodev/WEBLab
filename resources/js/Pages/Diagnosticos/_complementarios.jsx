@@ -1,6 +1,10 @@
 import ComboboxSelect from '@/Components/ComboboxSelect';
+import { EyeIcon } from '@heroicons/react/24/outline';
 import InputError from '@/Components/InputError';
+import Modal from '@/Components/Modal';
 import { router } from '@inertiajs/react';
+import { useState } from 'react';
+import ResumenDiagnostico from './_resumenDiagnostico';
 import { desgloseMuestras } from './_muestras';
 import { EstadoAnalisis } from './_estados';
 
@@ -14,6 +18,9 @@ export const complementarioVacio = () => ({ servicio_id: '', tipo_muestra_id: ''
 export default function AnalisisComplementarios({
     analisis, existentes, servicios, nuevos, onChange, errores, editable, celda,
 }) {
+    // Complementario emitido cuyo resultado se está consultando.
+    const [viendo, setViendo] = useState(null);
+
     const opciones = servicios.map((s) => ({
         value: s.id,
         label: s.siglas ? `${s.siglas} — ${s.descripcion}` : s.descripcion,
@@ -63,28 +70,52 @@ export default function AnalisisComplementarios({
                             <td colSpan={6} className="px-3 py-3 text-center text-sm text-gray-500">Sin análisis complementarios.</td>
                         </tr>
                     )}
-                    {existentes.map((c) => (
-                        <tr key={`e${c.id}`}>
-                            <td className="px-3 py-2 text-sm text-gray-900">
-                                {c.servicio?.siglas && <span className="mr-1 text-gray-500">{c.servicio.siglas}</span>}
-                                {c.servicio?.descripcion}
-                                {c.servicio?.area?.nombre && <span className="block text-xs text-gray-500">{c.servicio.area.nombre}</span>}
-                            </td>
-                            <td className="px-3 py-2 text-sm text-gray-700">
-                                {desgloseMuestras(c).map((d) => d.tipo).filter(Boolean).join(', ') || '—'}
-                            </td>
-                            <td className="px-3 py-2 text-sm text-gray-700">{c.cantidad}</td>
-                            <td className="px-3 py-2 text-sm text-gray-500">{c.notas || '—'}</td>
-                            <td className="px-3 py-2 text-sm"><EstadoAnalisis estado={c.diagnostico?.estado} /></td>
-                            {editable && (
-                                <td className="px-2 py-2 text-right">
-                                    {!c.diagnostico && (
-                                        <button type="button" onClick={() => quitarExistente(c)} className="text-red-600 hover:text-red-900" title="Quitar">✕</button>
-                                    )}
+                    {existentes.map((c) => {
+                        const emitido = c.diagnostico?.estado === 'emitido';
+                        return (
+                            <tr
+                                key={`e${c.id}`}
+                                onClick={emitido ? () => setViendo(c) : undefined}
+                                title={emitido ? 'Ver resultado' : undefined}
+                                className={emitido ? 'cursor-pointer hover:bg-gray-50' : ''}
+                            >
+                                <td className="px-3 py-2 text-sm text-gray-900">
+                                    {c.servicio?.siglas && <span className="mr-1 text-gray-500">{c.servicio.siglas}</span>}
+                                    {c.servicio?.descripcion}
+                                    {c.servicio?.area?.nombre && <span className="block text-xs text-gray-500">{c.servicio.area.nombre}</span>}
                                 </td>
-                            )}
-                        </tr>
-                    ))}
+                                <td className="px-3 py-2 text-sm text-gray-700">
+                                    {desgloseMuestras(c).map((d) => d.tipo).filter(Boolean).join(', ') || '—'}
+                                </td>
+                                <td className="px-3 py-2 text-sm text-gray-700">{c.cantidad}</td>
+                                <td className="px-3 py-2 text-sm text-gray-500">{c.notas || '—'}</td>
+                                <td className="px-3 py-2 text-sm">
+    
+                                <div className="flex items-center gap-2">
+                                    <EstadoAnalisis estado={c.diagnostico?.estado} />
+                                    {emitido && (
+                                        <button
+                                            type="button"
+                                            onClick={(e) => { e.stopPropagation(); setViendo(c); }}
+                                            className="text-indigo-600 hover:text-indigo-900"
+                                            title="Ver resultado"
+                                            aria-label="Ver resultado"
+                                        >
+                                            <EyeIcon className="h-5 w-5" aria-hidden="true" />
+                                        </button>
+                                    )}
+                                </div>
+                                </td>
+                                {editable && (
+                                    <td className="px-2 py-2 text-right">
+                                        {!c.diagnostico && (
+                                            <button type="button" onClick={() => quitarExistente(c)} className="text-red-600 hover:text-red-900" title="Quitar">✕</button>
+                                        )}
+                                    </td>
+                                )}
+                            </tr>
+                        );
+                    })}
                     {nuevos.map((c, i) => {
                         const tipos = servicioDe(c.servicio_id)?.tipos_muestra ?? [];
                         return (
@@ -140,6 +171,59 @@ export default function AnalisisComplementarios({
             {nuevos.length > 0 && (
                 <p className="mt-1 text-xs text-gray-500">Los análisis nuevos se registran al guardar o emitir.</p>
             )}
+
+            <Modal show={viendo !== null} onClose={() => setViendo(null)} maxWidth="2xl">
+                {viendo && <ResultadoComplementario complementario={viendo} onClose={() => setViendo(null)} />}
+            </Modal>
+        </div>
+    );
+}
+
+/** "2026-08-25" (o con hora) → "25/08/2026". */
+function formatFecha(valor) {
+    if (!valor) return '—';
+    const [y, m, d] = String(valor).slice(0, 10).split('-');
+    return y && m && d ? `${d}/${m}/${y}` : String(valor);
+}
+
+/** Resultado emitido de un complementario, de sólo lectura. */
+function ResultadoComplementario({ complementario, onClose }) {
+    const { servicio, diagnostico } = complementario;
+
+    return (
+        <div className="p-6">
+            <h3 className="text-lg font-semibold text-gray-800">
+                {servicio?.siglas && <span className="mr-1 text-gray-500">{servicio.siglas}</span>}
+                {servicio?.descripcion}
+            </h3>
+            {servicio?.area?.nombre && <p className="text-sm text-gray-500">{servicio.area.nombre}</p>}
+
+            <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
+                <div>
+                    <dt className="text-xs font-medium uppercase tracking-wider text-gray-500">Realización</dt>
+                    <dd className="mt-0.5 text-gray-900">{formatFecha(diagnostico.fecha_realizacion)}</dd>
+                </div>
+                <div>
+                    <dt className="text-xs font-medium uppercase tracking-wider text-gray-500">Emisión</dt>
+                    <dd className="mt-0.5 text-gray-900">{formatFecha(diagnostico.fecha_emision)}</dd>
+                </div>
+                <div>
+                    <dt className="text-xs font-medium uppercase tracking-wider text-gray-500">Emitió</dt>
+                    <dd className="mt-0.5 text-gray-900">{diagnostico.emisor?.name ?? '—'}</dd>
+                </div>
+            </dl>
+
+            <ResumenDiagnostico diagnostico={diagnostico} />
+
+            <div className="mt-6 flex justify-end">
+                <button
+                    type="button"
+                    onClick={onClose}
+                    className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                >
+                    Cerrar
+                </button>
+            </div>
         </div>
     );
 }
