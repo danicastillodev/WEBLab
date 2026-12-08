@@ -6,6 +6,7 @@ import Eliminacion from './Eliminacion';
 import GeneradorBrucella from './GeneradorBrucella';
 import GeneradorMuestras from './GeneradorMuestras';
 import GeneradorSerologia from './GeneradorSerologia';
+import GeneradorTuberculosis from './GeneradorTuberculosis';
 import InformacionAdicional from './InformacionAdicional';
 import Observaciones from './Observaciones';
 import TitulosHi from './TitulosHi';
@@ -22,7 +23,7 @@ import TitulosHi from './TitulosHi';
  *   valor / onChange    sus datos en extras.{clave}, que se envían al guardar
  *   errores             los errores de validación de extras.{clave}.*
  *   editable, muestras, resultado, reemplazarResultado(html),
- *   reemplazarMuestras(filas), tipoMuestra, celda
+ *   reemplazarMuestras(filas), tipoMuestra, desglose, celda
  */
 export const BLOQUES = {
     aislamientos: { componente: AislamientoBacteriano, ubicacion: 'despues_de_las_muestras' },
@@ -34,6 +35,7 @@ export const BLOQUES = {
     generador_brucella: { componente: GeneradorBrucella, ubicacion: 'antes_del_resultado' },
     generador_muestras: { componente: GeneradorMuestras, ubicacion: 'antes_del_resultado' },
     generador_serologia: { componente: GeneradorSerologia, ubicacion: 'antes_del_resultado' },
+    generador_tuberculosis: { componente: GeneradorTuberculosis, ubicacion: 'antes_del_resultado' },
     observaciones: { componente: Observaciones, ubicacion: 'despues_del_resultado' },
     informacion_adicional: { componente: InformacionAdicional, ubicacion: 'despues_del_resultado' },
 };

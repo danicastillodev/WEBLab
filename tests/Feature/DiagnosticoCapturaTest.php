@@ -670,7 +670,7 @@ class DiagnosticoCapturaTest extends TestCase
             'bacteriologia' => ['aislamientos', 'antibiograma', 'observaciones', 'informacion_adicional'],
             'virologia' => ['aislamiento_viral', 'titulos_hi', 'observaciones'],
             'toxicologia' => ['beta_agonistas', 'observaciones'],
-            'tuberculosis' => ['observaciones'],
+            'tuberculosis' => ['generador_tuberculosis', 'observaciones'],
             'recepcion' => ['eliminacion', 'observaciones'],
         ];
 

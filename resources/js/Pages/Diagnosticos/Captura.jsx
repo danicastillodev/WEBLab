@@ -218,6 +218,7 @@ export default function Captura({
                     reemplazarResultado={reemplazarResultado}
                     reemplazarMuestras={reemplazarMuestras}
                     tipoMuestra={tipoMuestra}
+                    desglose={desglose}
                     celda={celda}
                 />
             );
