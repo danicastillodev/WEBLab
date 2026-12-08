@@ -47,6 +47,17 @@ abstract class Bloque
     }
 
     /**
+     * Mensajes propios de las reglas del bloque, sin el prefijo
+     * extras.{clave}: ['archivo.required' => 'Falta el archivo.'].
+     *
+     * @return array<string, string>
+     */
+    public function mensajes(): array
+    {
+        return [];
+    }
+
+    /**
      * Nombre completo de un campo del bloque en la petición, para las reglas
      * que nombran otro campo (required_with, gt...): las claves de reglas()
      * se prefijan solas, sus parámetros no.

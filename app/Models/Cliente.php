@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\TieneAsociaciones;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Cliente extends Model
 {
+    use TieneAsociaciones;
+
     protected $fillable = [
         'nombre',
         'rfc',
@@ -43,5 +46,13 @@ class Cliente extends Model
     public function notasAbono(): HasMany
     {
         return $this->hasMany(NotaAbono::class);
+    }
+
+    protected function asociaciones(): array
+    {
+        return [
+            'Notas de pago' => $this->notasPago(),
+            'Notas de abono' => $this->notasAbono(),
+        ];
     }
 }

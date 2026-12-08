@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\BuscaEnCatalogo;
+use App\Http\Controllers\Concerns\EliminaSinAsociaciones;
 use App\Models\Especie;
 use App\Models\Raza;
 use Illuminate\Http\RedirectResponse;
@@ -13,7 +14,7 @@ use Inertia\Response;
 
 class RazasController extends Controller
 {
-    use BuscaEnCatalogo;
+    use BuscaEnCatalogo, EliminaSinAsociaciones;
 
     public function index(Request $request): Response
     {
@@ -25,7 +26,7 @@ class RazasController extends Controller
             ->withQueryString();
 
         return Inertia::render('Catalogos/Razas/Index', [
-            'razas' => $razas,
+            'razas' => $this->conBloqueos($razas),
             'filtros' => $filtros,
         ]);
     }
@@ -50,6 +51,14 @@ class RazasController extends Controller
         return redirect()->route('razas.index')->with('success', 'Raza creada.');
     }
 
+    public function show(Raza $raza): Response
+    {
+        return Inertia::render('Catalogos/Razas/Show', [
+            'raza' => $raza->load('especie:id,nombre'),
+            ...$this->detalle($raza),
+        ]);
+    }
+
     public function edit(Raza $raza): Response
     {
         return Inertia::render('Catalogos/Razas/Edit', [
@@ -70,10 +79,11 @@ class RazasController extends Controller
         return redirect()->route('razas.index')->with('success', 'Raza actualizada.');
     }
 
+    /**
+     * Sólo se elimina si ningún registro importante lo usa (ver asociaciones() del modelo).
+     */
     public function destroy(Raza $raza): RedirectResponse
     {
-        $raza->delete();
-
-        return redirect()->route('razas.index')->with('success', 'Raza eliminada.');
+        return $this->eliminarSiEsPosible($raza, "la raza \"{$raza->nombre}\"", 'razas.index', 'Raza eliminada.');
     }
 }

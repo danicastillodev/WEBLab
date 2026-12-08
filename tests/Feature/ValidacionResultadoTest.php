@@ -92,26 +92,28 @@ class ValidacionResultadoTest extends TestCase
         return $muestra;
     }
 
-    private function imprimir(): TestResponse
+    private function imprimir(Muestra $muestra): TestResponse
     {
         return $this->actingAs(User::factory()->create(['es_admin' => true]))
-            ->get(route('historias-clinicas.resultados', $this->historia));
+            ->get(route('historias-clinicas.vista-previa-resultado', [$this->historia, $muestra]));
     }
 
     public function test_solo_el_pcr_de_influenza_aviar_lleva_folio_en_la_hoja(): void
     {
         $pcr = $this->analisis(PerfilDiagnostico::Pcr);
         $otroPcr = $this->analisis(PerfilDiagnostico::Pcr, descripcion: 'INFLUENZA PORCINA PCR');
-        $this->analisis(PerfilDiagnostico::Virologia, descripcion: 'H5N2 INFLUENZA AVIAR/HI ACUERDO DOF 21/06/2011');
+        $hi = $this->analisis(PerfilDiagnostico::Virologia, descripcion: 'H5N2 INFLUENZA AVIAR/HI ACUERDO DOF 21/06/2011');
 
-        $this->imprimir()->assertInertia(fn ($page) => $page
-            ->where('analisis.0.url_validacion', fn ($url) => str_starts_with($url, config('services.validacion.url').'?folio='))
-            ->where('analisis.1.url_validacion', null)
-            ->where('analisis.2.url_validacion', null)
-            ->where('analisis.0.es_influenza_aviar_pcr', true)
-            ->where('analisis.1.es_influenza_aviar_pcr', false)
-            ->where('analisis.2.es_influenza_aviar_pcr', false)
-            ->where('analisis.0.diagnostico.emisor.name', 'Dra. Ramírez'));
+        $this->imprimir($pcr)->assertInertia(fn ($page) => $page
+            ->where('muestra.url_validacion', fn ($url) => str_starts_with($url, config('services.validacion.url').'?folio='))
+            ->where('muestra.es_influenza_aviar_pcr', true)
+            ->where('muestra.diagnostico.emisor.name', 'Dra. Ramírez'));
+
+        foreach ([$otroPcr, $hi] as $otro) {
+            $this->imprimir($otro)->assertInertia(fn ($page) => $page
+                ->where('muestra.url_validacion', null)
+                ->where('muestra.es_influenza_aviar_pcr', false));
+        }
 
         $this->assertNull($otroPcr->diagnostico->fresh()->folio_validacion);
 
@@ -119,7 +121,7 @@ class ValidacionResultadoTest extends TestCase
         $this->assertMatchesRegularExpression('/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/', $folio);
 
         // Reimprimir no cambia el folio: el QR ya impreso sigue sirviendo.
-        $this->imprimir();
+        $this->imprimir($pcr);
         $this->assertSame($folio, $pcr->diagnostico->fresh()->folio_validacion);
     }
 

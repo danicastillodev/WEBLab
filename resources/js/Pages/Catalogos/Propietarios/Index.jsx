@@ -1,9 +1,12 @@
+import AccionesFila from '@/Components/Catalogo/AccionesFila';
+import { filaVer, usePermisos } from '@/Components/Catalogo/catalogo';
+import MensajesFlash from '@/Components/Catalogo/MensajesFlash';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 
 export default function Index({ propietarios, filtros }) {
-    const { flash } = usePage().props;
+    const permisos = usePermisos('propietarios');
 
     const [buscarTexto, setBuscarTexto] = useState(filtros.buscar ?? '');
 
@@ -15,12 +18,6 @@ export default function Index({ propietarios, filtros }) {
     function limpiar() {
         setBuscarTexto('');
         router.get(route('propietarios.index'), {}, { preserveState: true, replace: true });
-    }
-
-    function handleDelete(propietario) {
-        if (confirm(`¿Eliminar a "${[propietario.nombre, propietario.apellidos].filter(Boolean).join(' ')}"?`)) {
-            router.delete(route('propietarios.destroy', propietario.id));
-        }
     }
 
     return (
@@ -41,11 +38,7 @@ export default function Index({ propietarios, filtros }) {
 
             <div className="py-12">
                 <div className="mx-auto max-w-5xl sm:px-6 lg:px-8">
-                    {flash?.success && (
-                        <div className="mb-4 rounded-md bg-green-50 px-4 py-3 text-sm text-green-700">
-                            {flash.success}
-                        </div>
-                    )}
+                    <MensajesFlash />
 
                     <form onSubmit={buscar} className="mb-4 rounded-lg bg-white p-4 shadow-sm">
                         <label className="mb-1 block text-xs font-medium text-gray-600">Buscar</label>
@@ -99,7 +92,7 @@ export default function Index({ propietarios, filtros }) {
                                     </tr>
                                 )}
                                 {propietarios.data.map((propietario) => (
-                                    <tr key={propietario.id}>
+                                    <tr key={propietario.id} {...filaVer(route('propietarios.show', propietario.id))}>
                                         <td className="px-6 py-4 text-sm font-medium text-gray-900">
                                             {[propietario.apellidos, propietario.nombre].filter(Boolean).join(', ')}
                                         </td>
@@ -108,19 +101,15 @@ export default function Index({ propietarios, filtros }) {
                                         <td className="px-6 py-4 font-mono text-sm text-gray-500">{propietario.rfc ?? '—'}</td>
                                         <td className="px-6 py-4 text-sm text-gray-500">{propietario.direcciones_count}</td>
                                         <td className="px-6 py-4 text-sm text-gray-500">{propietario.explotaciones_count}</td>
-                                        <td className="px-6 py-4 text-right text-sm">
-                                            <Link
-                                                href={route('propietarios.edit', propietario.id)}
-                                                className="mr-4 text-indigo-600 hover:text-indigo-900"
-                                            >
-                                                Editar
-                                            </Link>
-                                            <button
-                                                onClick={() => handleDelete(propietario)}
-                                                className="text-red-600 hover:text-red-900"
-                                            >
-                                                Eliminar
-                                            </button>
+                                        <td className="px-6 py-3 text-right text-sm">
+                                            <AccionesFila
+                                                verHref={route('propietarios.show', propietario.id)}
+                                                editarHref={route('propietarios.edit', propietario.id)}
+                                                eliminarHref={route('propietarios.destroy', propietario.id)}
+                                                descripcion={`a "${[propietario.nombre, propietario.apellidos].filter(Boolean).join(' ')}"`}
+                                                bloqueos={propietario.bloqueos_eliminar}
+                                                permisos={permisos}
+                                            />
                                         </td>
                                     </tr>
                                 ))}

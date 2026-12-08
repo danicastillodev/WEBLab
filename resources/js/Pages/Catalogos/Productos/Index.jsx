@@ -1,10 +1,14 @@
+import AccionesFila, { BotonIcono } from '@/Components/Catalogo/AccionesFila';
+import { filaVer, usePermisos } from '@/Components/Catalogo/catalogo';
+import MensajesFlash from '@/Components/Catalogo/MensajesFlash';
+import { CheckCircleIcon, NoSymbolIcon } from '@heroicons/react/24/outline';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { etiquetaUnidad } from './unidadesPrecio';
 
 export default function Index({ productos, servicios, filtros }) {
-    const { flash } = usePage().props;
+    const permisos = usePermisos('productos');
 
     const [form, setForm] = useState({
         buscar: filtros.buscar ?? '',
@@ -66,11 +70,7 @@ export default function Index({ productos, servicios, filtros }) {
 
             <div className="py-12">
                 <div className="mx-auto max-w-5xl sm:px-6 lg:px-8">
-                    {flash?.success && (
-                        <div className="mb-4 rounded-md bg-green-50 px-4 py-3 text-sm text-green-700">
-                            {flash.success}
-                        </div>
-                    )}
+                    <MensajesFlash />
 
                     <form onSubmit={buscar} className="mb-4 rounded-lg bg-white p-4 shadow-sm">
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -140,7 +140,7 @@ export default function Index({ productos, servicios, filtros }) {
                                     </tr>
                                 )}
                                 {productos.data.map((producto) => (
-                                    <tr key={producto.id}>
+                                    <tr key={producto.id} {...filaVer(route('productos.show', producto.id))}>
                                         <td className="px-6 py-4 text-sm font-medium text-gray-900">{producto.nombre}</td>
                                         <td className="px-6 py-4 text-sm text-gray-500">{producto.servicio?.descripcion ?? '—'}</td>
                                         <td className="px-6 py-4 text-sm text-gray-500">${Number(producto.precio_unitario).toFixed(2)} {etiquetaUnidad(producto.unidad_precio)}</td>
@@ -149,19 +149,24 @@ export default function Index({ productos, servicios, filtros }) {
                                                 {producto.activo ? 'Activo' : 'Inactivo'}
                                             </span>
                                         </td>
-                                        <td className="px-6 py-4 text-right text-sm">
-                                            <Link
-                                                href={route('productos.edit', producto.id)}
-                                                className="mr-4 text-indigo-600 hover:text-indigo-900"
+                                        <td className="px-6 py-3 text-right text-sm">
+                                            <AccionesFila
+                                                verHref={route('productos.show', producto.id)}
+                                                editarHref={route('productos.edit', producto.id)}
+                                                eliminarHref={route('productos.destroy', producto.id)}
+                                                descripcion={`el producto "${producto.nombre}"`}
+                                                bloqueos={producto.bloqueos_eliminar}
+                                                permisos={permisos}
                                             >
-                                                Editar
-                                            </Link>
-                                            <button
-                                                onClick={() => handleToggleActivo(producto)}
-                                                className={producto.activo ? 'text-red-600 hover:text-red-900' : 'text-green-600 hover:text-green-900'}
-                                            >
-                                                {producto.activo ? 'Desactivar' : 'Activar'}
-                                            </button>
+                                                {permisos.editar && (
+                                                    <BotonIcono
+                                                        icono={producto.activo ? NoSymbolIcon : CheckCircleIcon}
+                                                        titulo={producto.activo ? 'Desactivar' : 'Activar'}
+                                                        onClick={() => handleToggleActivo(producto)}
+                                                        className={producto.activo ? 'text-amber-600 hover:bg-amber-50 hover:text-amber-800' : 'text-green-600 hover:bg-green-50 hover:text-green-800'}
+                                                    />
+                                                )}
+                                            </AccionesFila>
                                         </td>
                                     </tr>
                                 ))}

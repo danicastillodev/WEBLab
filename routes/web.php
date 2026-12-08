@@ -69,7 +69,7 @@ Route::middleware('auth')->group(function () {
         ->except(['show'])
         ->parameters(['roles' => 'rol']);
 
-    Route::resource('areas', AreasController::class)->except(['show']);
+    Route::resource('areas', AreasController::class);
 
     Route::get('configuracion/datos-generales', [DatosGeneralesController::class, 'edit'])->name('datos-generales.edit');
     Route::put('configuracion/datos-generales', [DatosGeneralesController::class, 'update'])->name('datos-generales.update');
@@ -85,20 +85,18 @@ Route::middleware('auth')->group(function () {
     Route::delete('areas/{area}/usuarios/{user}', [AreasController::class, 'quitarUsuario'])
         ->name('areas.usuarios.destroy');
 
-    Route::resource('estados', EstadosController::class)->except(['show']);
-    Route::resource('propietarios', PropietariosController::class)->except(['show']);
-    Route::resource('municipios', MunicipiosController::class)->except(['show']);
+    Route::resource('estados', EstadosController::class);
+    Route::resource('propietarios', PropietariosController::class);
+    Route::resource('municipios', MunicipiosController::class);
     // Str::singular('especies') da 'especy', que no coincide con el argumento
     // $especie del controlador y rompe el model binding implícito.
     Route::resource('especies', EspeciesController::class)
-        ->except(['show'])
         ->parameters(['especies' => 'especie']);
-    Route::resource('razas', RazasController::class)->except(['show']);
-    Route::resource('pruebas', PruebasController::class)->except(['show']);
-    Route::resource('funcion-zootecnicas', FuncionZootecnicasController::class)->except(['show']);
-    Route::resource('metodos', MetodosController::class)->except(['show']);
+    Route::resource('razas', RazasController::class);
+    Route::resource('pruebas', PruebasController::class);
+    Route::resource('funcion-zootecnicas', FuncionZootecnicasController::class);
+    Route::resource('metodos', MetodosController::class);
     Route::resource('tipos-muestra', TiposMuestraController::class)
-        ->except(['show'])
         ->parameters(['tipos-muestra' => 'tipo_muestra']);
     // Alta rápida de catálogos (método, categoría, área...) desde el formulario del análisis.
     Route::post('servicios/catalogo/{catalogo}', [ServiciosController::class, 'storeCatalogo'])
@@ -116,11 +114,11 @@ Route::middleware('auth')->group(function () {
     // Catálogo de normas: activar/desactivar (permiso revisado en el controlador).
     Route::patch('normas/{norma}/activo', [NormasController::class, 'updateActivo'])
         ->name('normas.update-activo');
-    Route::resource('normas', NormasController::class)->except(['show']);
-    // Los análisis no se eliminan, sólo se desactivan.
-    Route::resource('servicios', ServiciosController::class)->except(['show', 'destroy']);
-    Route::resource('productos', ProductosController::class)->except(['show', 'destroy']);
-    Route::resource('clientes', ClientesController::class)->except(['show']);
+    Route::resource('normas', NormasController::class);
+    // Análisis y productos sólo se eliminan si nada los usa; si no, se desactivan.
+    Route::resource('servicios', ServiciosController::class);
+    Route::resource('productos', ProductosController::class);
+    Route::resource('clientes', ClientesController::class);
 
     Route::controller(NotasPagoController::class)
         ->prefix('notas-pago')
@@ -198,6 +196,8 @@ Route::middleware('auth')->group(function () {
             Route::patch('raza/{raza}', 'updateRaza')->name('update-raza');
             Route::delete('raza/{raza}', 'destroyRaza')->name('destroy-raza');
 
+            Route::post('tipo-muestra', 'storeTipoMuestra')->name('store-tipo-muestra');
+
             Route::post('funcion-zootecnica', 'storeFuncionZootecnica')->name('store-funcion-zootecnica');
             Route::patch('funcion-zootecnica/{funcion_zootecnica}', 'updateFuncionZootecnica')->name('update-funcion-zootecnica');
             Route::delete('funcion-zootecnica/{funcion_zootecnica}', 'destroyFuncionZootecnica')->name('destroy-funcion-zootecnica');
@@ -215,10 +215,16 @@ Route::middleware('auth')->group(function () {
             Route::get('reporte', 'reporte')->name('.reporte');
         });
 
-    // Hoja de resultados de los análisis emitidos; requiere el permiso de ver
-    // historias clínicas (ver 'resultados' en config/modulos.php).
-    Route::get('historias-clinicas/{historia_clinica}/resultados', ReporteResultadosController::class)
+    // Hoja de resultados: la lista de análisis de la historia y la hoja de
+    // cada análisis emitido; requieren el permiso de ver historias clínicas
+    // (ver 'resultados', 'vista-previa-resultado' e 'imprimir-resultado' en
+    // config/modulos.php).
+    Route::get('historias-clinicas/{historia_clinica}/resultados', [ReporteResultadosController::class, 'index'])
         ->name('historias-clinicas.resultados');
+    Route::get('historias-clinicas/{historia_clinica}/resultados/{muestra}', [ReporteResultadosController::class, 'show'])
+        ->name('historias-clinicas.vista-previa-resultado');
+    Route::post('historias-clinicas/{historia_clinica}/resultados/{muestra}/imprimir', [ReporteResultadosController::class, 'imprimir'])
+        ->name('historias-clinicas.imprimir-resultado');
 
     // Str::singular('historias-clinicas') da 'historias_clinica', que no coincide
     // con el argumento $historiaClinica del controlador.

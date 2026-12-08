@@ -140,7 +140,7 @@ class User extends Authenticatable
      * Los administradores tienen acceso total; los demás no tienen acceso
      * a módulos restringidos hasta que se implemente un sistema de permisos.
      *
-     * @return array<string, array{ver: bool, crear: bool}>
+     * @return array<string, array{ver: bool, crear: bool, editar: bool, eliminar: bool}>
      */
     public function matrizDePermisos(): array
     {
@@ -148,14 +148,14 @@ class User extends Authenticatable
             $modulos = array_keys(config('modulos.modulos', []));
 
             return collect($modulos)
-                ->mapWithKeys(fn ($m) => [$m => ['ver' => true, 'crear' => true]])
+                ->mapWithKeys(fn ($m) => [$m => ['ver' => true, 'crear' => true, 'editar' => true, 'eliminar' => true]])
                 ->all();
         }
 
         return $this->permissions()
-            ->get(['modulo', 'ver', 'crear'])
+            ->get(['modulo', 'ver', 'crear', 'editar', 'eliminar'])
             ->keyBy('modulo')
-            ->map(fn ($p) => ['ver' => $p->ver, 'crear' => $p->crear])
+            ->map(fn ($p) => ['ver' => $p->ver, 'crear' => $p->crear, 'editar' => $p->editar, 'eliminar' => $p->eliminar])
             ->all();
     }
 

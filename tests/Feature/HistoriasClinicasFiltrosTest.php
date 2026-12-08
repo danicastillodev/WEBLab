@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Diagnostico;
 use App\Models\Direccion;
 use App\Models\Especie;
 use App\Models\Estado;
@@ -9,6 +10,7 @@ use App\Models\HistoriaClinica;
 use App\Models\Municipio;
 use App\Models\Propietario;
 use App\Models\Raza;
+use App\Models\Servicio;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -59,6 +61,28 @@ class HistoriasClinicasFiltrosTest extends TestCase
         $historias = $respuesta->viewData('page')['props']['historias']['data'];
 
         return array_column($historias, 'id');
+    }
+
+    public function test_marca_las_historias_con_al_menos_un_analisis_emitido(): void
+    {
+        $sinAnalisis = $this->historia();
+        $enProceso = $this->historia();
+        $conEmitido = $this->historia();
+        $servicio = Servicio::create(['clave' => 'BRT', 'descripcion' => 'Brucella', 'activo' => true]);
+
+        foreach ([[$enProceso, Diagnostico::ESTADO_EN_PROCESO], [$conEmitido, Diagnostico::ESTADO_EMITIDO], [$conEmitido, Diagnostico::ESTADO_EN_PROCESO]] as [$historia, $estado]) {
+            $muestra = $historia->muestras()->create(['servicio_id' => $servicio->id, 'cantidad' => 1]);
+            Diagnostico::create(['muestra_id' => $muestra->id, 'estado' => $estado, 'fecha_realizacion' => '2026-05-06']);
+        }
+
+        $historias = collect($this->actingAs(User::factory()->create(['es_admin' => true]))
+            ->get(route('historias-clinicas.index', ['ejercicio' => 2026]))
+            ->viewData('page')['props']['historias']['data'])
+            ->pluck('tiene_resultados', 'id');
+
+        $this->assertFalse((bool) $historias[$sinAnalisis->id]);
+        $this->assertFalse((bool) $historias[$enProceso->id]);
+        $this->assertTrue((bool) $historias[$conEmitido->id]);
     }
 
     public function test_filtra_por_ejercicio(): void

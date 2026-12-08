@@ -129,10 +129,11 @@ class DiagnosticosListadoTest extends TestCase
         $user = $this->usuarioConAreas($area);
 
         $this->assertSame([$pendiente->id], $this->idsListados($user));
-        $this->assertSame(
-            Diagnostico::ESTADO_PENDIENTE,
-            $this->actingAs($user)->get(route('diagnosticos.index'))->viewData('page')['props']['filtros']['estado'],
-        );
+        // Los filtros llegan vacíos aunque sólo se listen los pendientes.
+        $props = $this->actingAs($user)->get(route('diagnosticos.index'))->viewData('page')['props'];
+        $this->assertSame('', $props['filtros']['estado']);
+        $this->assertTrue($props['soloPendientes']);
+        $this->assertFalse($this->actingAs($user)->get(route('diagnosticos.index', ['estado' => '']))->viewData('page')['props']['soloPendientes']);
 
         $this->assertSame([$emitido->id], $this->idsListados($user, ['estado' => Diagnostico::ESTADO_EMITIDO]));
         $this->assertEqualsCanonicalizing([$pendiente->id, $emitido->id], $this->idsListados($user, ['estado' => '']));

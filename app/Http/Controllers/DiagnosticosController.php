@@ -45,8 +45,9 @@ class DiagnosticosController extends Controller
     /**
      * Listado de los análisis (muestras) de las historias clínicas cuyo
      * análisis pertenece a alguna de las áreas asignadas al usuario. Los
-     * administradores ven todas las áreas. Sin filtros, se muestran sólo los
-     * análisis pendientes (sin diagnóstico).
+     * administradores ven todas las áreas. Al entrar (sin el parámetro
+     * estado) los filtros llegan vacíos pero se muestran sólo los análisis
+     * pendientes (sin diagnóstico); con estado vacío se muestran todos.
      */
     public function index(Request $request): Response
     {
@@ -59,7 +60,7 @@ class DiagnosticosController extends Controller
             ->get(['id', 'siglas', 'descripcion']);
 
         $filtros = [
-            'estado' => (string) $request->input('estado', Diagnostico::ESTADO_PENDIENTE),
+            'estado' => (string) $request->input('estado', ''),
             'numero_caso' => (string) $request->input('numero_caso', ''),
             'servicio_id' => (string) $request->input('servicio_id', ''),
             'fecha_desde' => (string) $request->input('fecha_desde', ''),
@@ -81,6 +82,9 @@ class DiagnosticosController extends Controller
             $filtros['servicio_id'] = '';
         }
 
+        $inicio = ! $request->has('estado');
+        $estado = $inicio ? Diagnostico::ESTADO_PENDIENTE : $filtros['estado'];
+
         $analisis = Muestra::query()
             ->with([
                 'historiaClinica:id,numero_caso,fecha_recepcion',
@@ -98,9 +102,9 @@ class DiagnosticosController extends Controller
                 ->when(filled($filtros['numero_caso']), fn ($q) => $q->where('numero_caso', (int) $filtros['numero_caso']))
                 ->when($fechaDesde, fn ($q) => $q->whereDate('fecha_recepcion', '>=', $fechaDesde))
                 ->when($fechaHasta, fn ($q) => $q->whereDate('fecha_recepcion', '<=', $fechaHasta)))
-            ->when($filtros['estado'] === Diagnostico::ESTADO_PENDIENTE, fn ($q) => $q->whereDoesntHave('diagnostico'))
-            ->when(! in_array($filtros['estado'], ['', Diagnostico::ESTADO_PENDIENTE], true), fn ($q) => $q
-                ->whereHas('diagnostico', fn ($d) => $d->where('estado', $filtros['estado'])))
+            ->when($estado === Diagnostico::ESTADO_PENDIENTE, fn ($q) => $q->whereDoesntHave('diagnostico'))
+            ->when(! in_array($estado, ['', Diagnostico::ESTADO_PENDIENTE], true), fn ($q) => $q
+                ->whereHas('diagnostico', fn ($d) => $d->where('estado', $estado)))
             ->orderByDesc(
                 HistoriaClinica::select('fecha_recepcion')->whereColumn('historias_clinicas.id', 'muestras.historia_clinica_id')
             )
@@ -111,6 +115,8 @@ class DiagnosticosController extends Controller
         return Inertia::render('Diagnosticos/Index', [
             'analisis' => $analisis,
             'filtros' => $filtros,
+            // Recién entrado: filtros vacíos, pero sólo pendientes.
+            'soloPendientes' => $inicio,
             'tieneAreas' => $areas->isNotEmpty(),
             'servicios' => $servicios,
         ]);
@@ -278,13 +284,30 @@ class DiagnosticosController extends Controller
             ->first(fn (Bloque $b) => $b instanceof InformacionAdicional);
         abort_unless($bloque, 404);
 
-        $validated = $request->validate(collect($bloque->reglas(false, $muestra))
-            ->mapWithKeys(fn ($reglas, $campo) => ["extras.{$bloque->clave()}.{$campo}" => $reglas])
-            ->all());
+        $validated = $request->validate(
+            collect($bloque->reglas(false, $muestra))
+                ->mapWithKeys(fn ($reglas, $campo) => ["extras.{$bloque->clave()}.{$campo}" => $reglas])
+                ->all(),
+            $this->mensajesDe([$bloque]),
+        );
 
         DB::transaction(fn () => $bloque->guardar($diagnostico, $validated['extras'][$bloque->clave()] ?? []));
 
         return redirect()->route('diagnosticos.edit', $muestra)->with('success', 'Archivos actualizados.');
+    }
+
+    /**
+     * Mensajes propios de los bloques, con el prefijo extras.{clave}.
+     *
+     * @param  list<Bloque>  $bloques
+     * @return array<string, string>
+     */
+    private function mensajesDe(array $bloques): array
+    {
+        return collect($bloques)
+            ->flatMap(fn (Bloque $bloque) => collect($bloque->mensajes())
+                ->mapWithKeys(fn ($mensaje, $regla) => ["extras.{$bloque->clave()}.{$regla}" => $mensaje]))
+            ->all();
     }
 
     /** El perfil de captura del área del análisis; sin área, el general. */
@@ -333,6 +356,7 @@ class DiagnosticosController extends Controller
             'muestras.*.identificacion.required' => 'Falta el tipo.',
             'muestras.*.resultado.required' => 'Elige el resultado.',
             'muestras.*.aretes.max' => 'Los identificadores no pueden pasar de :max caracteres.',
+            ...$this->mensajesDe($bloques),
         ]);
 
         $total = collect($validated['muestras'])->sum('cantidad');

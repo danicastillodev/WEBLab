@@ -107,8 +107,11 @@ return [
         'destroy' => 'eliminar',
         // users.borrar-contrasena: dejar la contraseña en blanco es editar al usuario.
         'borrar-contrasena' => 'editar',
-        // historias-clinicas.resultados: imprimir la hoja de resultados es consultar.
+        // historias-clinicas.resultados / imprimir-resultado: elegir e imprimir
+        // la hoja de resultados de un análisis es consultar.
         'resultados' => 'ver',
+        'vista-previa-resultado' => 'ver',
+        'imprimir-resultado' => 'ver',
     ],
 
     'dias' => [

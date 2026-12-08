@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\TieneAsociaciones;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -9,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Servicio extends Model
 {
+    use TieneAsociaciones;
+
     protected static function booted(): void
     {
         static::creating(function (self $servicio) {
@@ -89,5 +92,13 @@ class Servicio extends Model
         $ultimo = static::lockForUpdate()->max('numero');
 
         return ((int) $ultimo) + 1;
+    }
+
+    protected function asociaciones(): array
+    {
+        return [
+            'Muestras' => Muestra::where('servicio_id', $this->id),
+            'Productos' => $this->productos(),
+        ];
     }
 }

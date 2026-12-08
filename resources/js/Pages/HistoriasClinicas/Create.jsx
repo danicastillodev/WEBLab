@@ -95,7 +95,7 @@ const sumaCantidades = (tipos) => tipos.reduce((suma, t) => suma + (Number(t.can
  *
  * `value` es [{ id, cantidad }].
  */
-function TiposMuestraAnalisis({ value, onChange, opciones, disabled, errores = {} }) {
+function TiposMuestraAnalisis({ value, onChange, opciones, disabled, errores = {}, onNuevo }) {
     const ids = value.map((t) => t.id);
     const disponibles = opciones.filter((t) => !ids.includes(t.id));
     const nombre = (id) => opciones.find((t) => t.id === id)?.nombre ?? '';
@@ -137,28 +137,41 @@ function TiposMuestraAnalisis({ value, onChange, opciones, disabled, errores = {
                     )}
                 </div>
             ))}
-            <select
-                value=""
-                onChange={(e) => e.target.value && onChange([...value, { id: Number(e.target.value), cantidad: 1 }])}
-                disabled={disabled || disponibles.length === 0}
-                className={selectClass}
-            >
-                <option value="">{value.length ? '+ Agregar otro tipo' : '— Selecciona —'}</option>
-                {disponibles.map((t) => (
-                    <option key={t.id} value={t.id}>{t.nombre}</option>
-                ))}
-            </select>
+            <div className="flex items-center gap-2">
+                <select
+                    value=""
+                    onChange={(e) => e.target.value && onChange([...value, { id: Number(e.target.value), cantidad: 1 }])}
+                    disabled={disabled || disponibles.length === 0}
+                    className={`${selectClass} !mt-0 flex-1`}
+                >
+                    <option value="">{value.length ? '+ Agregar otro tipo' : '— Selecciona —'}</option>
+                    {disponibles.map((t) => (
+                        <option key={t.id} value={t.id}>{t.nombre}</option>
+                    ))}
+                </select>
+                {/* Un tipo que el análisis no tiene se crea aquí, sin ir al catálogo. */}
+                <button
+                    type="button"
+                    onClick={onNuevo}
+                    disabled={disabled}
+                    className="whitespace-nowrap text-sm text-indigo-600 hover:text-indigo-900 disabled:cursor-not-allowed disabled:text-gray-300"
+                    title="Agregar un tipo de muestra nuevo a este análisis"
+                >
+                    + Nuevo
+                </button>
+            </div>
         </div>
     );
 }
 
-export default function Create({ propietarios: initPropietarios, direcciones: initDirecciones, explotaciones: initExplotaciones, especies: initEspecies, razas: initRazas, estados, municipios, servicios, funciones_zootecnicas: initFunciones, preguntas = [], historia = null }) {
+export default function Create({ propietarios: initPropietarios, direcciones: initDirecciones, explotaciones: initExplotaciones, especies: initEspecies, razas: initRazas, estados, municipios, servicios: initServicios, funciones_zootecnicas: initFunciones, preguntas = [], historia = null }) {
     // Con `historia` el formulario edita esa historia; sin ella, da de alta una nueva.
     const editando = historia !== null;
     // Solo informativa: en el alta el servidor fija la fecha y hora reales al
     // guardar, y al editar no cambia.
     const [fechaRecepcion] = useState(() => formatFechaHora(editando ? historia.fecha_recepcion : new Date().toLocaleString('sv')));
 
+    const [servicios, setServicios]         = useState(initServicios);
     const [propietarios, setPropietarios]   = useState(initPropietarios);
     const [direcciones, setDirecciones]     = useState(initDirecciones);
     const [explotaciones, setExplotaciones] = useState(initExplotaciones);
@@ -392,6 +405,52 @@ export default function Create({ propietarios: initPropietarios, direcciones: in
                 onEspecieChange('');
             },
         );
+    }
+
+    /* ── Tipo de muestra modal ── */
+    // Crea (o reutiliza) un tipo de muestra, lo asigna al análisis en el
+    // catálogo y lo agrega a la muestra desde la que se abrió.
+    const [tipoModalIndex, setTipoModalIndex] = useState(null);
+    const [tipoForm, setTipoForm]             = useState({ nombre: '' });
+    const [tipoErrors, setTipoErrors]         = useState({});
+    const [tipoSaving, setTipoSaving]         = useState(false);
+
+    function openTipoModal(index) {
+        setTipoForm({ nombre: '' });
+        setTipoErrors({});
+        setTipoModalIndex(index);
+    }
+
+    async function submitTipo(e) {
+        e.preventDefault();
+        const index = tipoModalIndex;
+        const servicioId = Number(data.muestras[index]?.servicio_id);
+        setTipoSaving(true);
+        setTipoErrors({});
+        try {
+            const { data: tipo } = await axios.post(route('historias-clinicas.store-tipo-muestra'), {
+                nombre: tipoForm.nombre,
+                servicio_id: servicioId,
+            });
+            setServicios((prev) => prev.map((s) => (
+                s.id !== servicioId || (s.tipos_muestra ?? []).some((t) => t.id === tipo.id)
+                    ? s
+                    : { ...s, tipos_muestra: [...(s.tipos_muestra ?? []), tipo].sort(porNombre) }
+            )));
+            setData((prev) => ({
+                ...prev,
+                muestras: prev.muestras.map((m, i) => {
+                    if (i !== index || (m.tipos_muestra ?? []).some((t) => t.id === tipo.id)) return m;
+                    const tipos = [...(m.tipos_muestra ?? []), { id: tipo.id, cantidad: 1 }];
+                    return { ...m, tipos_muestra: tipos, cantidad: sumaCantidades(tipos) };
+                }),
+            }));
+            setTipoModalIndex(null);
+        } catch (err) {
+            setTipoErrors(erroresDeAxios(err));
+        } finally {
+            setTipoSaving(false);
+        }
     }
 
     /* ── Raza modal ── */
@@ -717,6 +776,37 @@ export default function Create({ propietarios: initPropietarios, direcciones: in
                         <div className="flex justify-end gap-3 pt-2">
                             <button type="button" onClick={() => setShowRazaModal(false)} className="text-sm text-gray-600 hover:text-gray-900">Cancelar</button>
                             <PrimaryButton disabled={razaSaving}>Guardar</PrimaryButton>
+                        </div>
+                    </form>
+                </Modal>
+            )}
+
+            {/* ── Tipo de muestra modal ── */}
+            {tipoModalIndex !== null && (
+                <Modal title="Nuevo tipo de muestra" onClose={() => setTipoModalIndex(null)}>
+                    <form onSubmit={submitTipo} className="space-y-4">
+                        <FormErrorAlert errors={tipoErrors} serverErrors={false} />
+                        <p className="text-sm text-gray-600">
+                            Se agrega al análisis{' '}
+                            <span className="font-medium">
+                                {servicios.find((s) => String(s.id) === String(data.muestras[tipoModalIndex]?.servicio_id))?.descripcion}
+                            </span>{' '}
+                            y queda en el catálogo. Si ya existe un tipo con ese nombre, se usa ese.
+                        </p>
+                        <div>
+                            <InputLabel value="Nombre" />
+                            <TextInput
+                                value={tipoForm.nombre}
+                                onChange={(e) => setTipoForm({ nombre: e.target.value })}
+                                className="mt-1 block w-full uppercase"
+                                maxLength={150}
+                                autoFocus
+                            />
+                            {tipoErrors.nombre && <p className="mt-1 text-sm text-red-600">{tipoErrors.nombre[0]}</p>}
+                        </div>
+                        <div className="flex justify-end gap-3 pt-2">
+                            <button type="button" onClick={() => setTipoModalIndex(null)} className="text-sm text-gray-600 hover:text-gray-900">Cancelar</button>
+                            <PrimaryButton disabled={tipoSaving}>Guardar</PrimaryButton>
                         </div>
                     </form>
                 </Modal>
@@ -1165,6 +1255,7 @@ export default function Create({ propietarios: initPropietarios, direcciones: in
                                                         onChange={(tipos) => updateMuestra(index, 'tipos_muestra', tipos)}
                                                         opciones={servicios.find((s) => String(s.id) === String(muestra.servicio_id))?.tipos_muestra ?? []}
                                                         disabled={!muestra.servicio_id}
+                                                        onNuevo={() => openTipoModal(index)}
                                                         errores={Object.fromEntries(
                                                             Object.entries(errors)
                                                                 .filter(([clave]) => clave.startsWith(`muestras.${index}.tipos_muestra.`))

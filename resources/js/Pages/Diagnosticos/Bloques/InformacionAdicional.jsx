@@ -35,9 +35,31 @@ export default function InformacionAdicional({ props, valor, onChange, errores, 
     const hayCambios = nuevos.length > 0 || guardados.length !== props.archivos.length;
     const todosLosErrores = { ...errores, ...erroresPropios };
 
+    // Archivos que se rechazaron al elegirlos por pasar del tamaño máximo.
+    const [rechazados, setRechazados] = useState([]);
+    const maximoMb = props.maximoKb / 1024;
+
     function agregar(e) {
-        const archivos = Array.from(e.target.files ?? []);
-        onChange({ ...valor, conservar, nuevos: [...nuevos, ...archivos].slice(0, props.maximoArchivos) });
+        const mensajes = [];
+        const aceptados = [];
+        // Lo que ya va en el guardado, contra el post_max_size del servidor
+        // (con medio MB de holgura para el resto del formulario).
+        let total = nuevos.reduce((suma, a) => suma + a.size, 0);
+        const maximoEnvio = props.maximoEnvioKb > 0 ? (props.maximoEnvioKb - 512) * 1024 : Infinity;
+
+        for (const archivo of Array.from(e.target.files ?? [])) {
+            if (archivo.size > props.maximoKb * 1024) {
+                mensajes.push(`«${archivo.name}» pesa ${formatTamano(archivo.size)}; el máximo es ${maximoMb} MB por archivo.`);
+            } else if (total + archivo.size > maximoEnvio) {
+                mensajes.push(`«${archivo.name}»: los archivos juntos pasan de lo que se puede subir en un solo guardado. Guarda y agrégalo después.`);
+            } else {
+                aceptados.push(archivo);
+                total += archivo.size;
+            }
+        }
+
+        setRechazados(mensajes);
+        onChange({ ...valor, conservar, nuevos: [...nuevos, ...aceptados].slice(0, props.maximoArchivos) });
         // Para poder volver a elegir el mismo archivo después de quitarlo.
         e.target.value = '';
     }
@@ -131,8 +153,17 @@ export default function InformacionAdicional({ props, valor, onChange, errores, 
                         </button>
                     )}
                     <span className="text-xs text-gray-500">
-                        {props.extensiones.join(', ').toUpperCase()} · hasta {props.maximoKb / 1024} MB cada uno
+                        {props.extensiones.join(', ').toUpperCase()} · hasta {maximoMb} MB cada uno
                     </span>
+                </div>
+            )}
+
+            {rechazados.length > 0 && (
+                <div role="alert" className="mt-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+                    <p className="font-medium">{rechazados.length === 1 ? 'No se agregó el archivo:' : `No se agregaron ${rechazados.length} archivos:`}</p>
+                    <ul className="mt-1 list-disc pl-5">
+                        {rechazados.map((mensaje) => <li key={mensaje}>{mensaje}</li>)}
+                    </ul>
                 </div>
             )}
 

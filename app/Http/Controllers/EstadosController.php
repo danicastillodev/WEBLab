@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\BuscaEnCatalogo;
+use App\Http\Controllers\Concerns\EliminaSinAsociaciones;
 use App\Models\Estado;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -11,7 +12,7 @@ use Inertia\Response;
 
 class EstadosController extends Controller
 {
-    use BuscaEnCatalogo;
+    use BuscaEnCatalogo, EliminaSinAsociaciones;
 
     public function index(Request $request): Response
     {
@@ -23,7 +24,7 @@ class EstadosController extends Controller
             ->withQueryString();
 
         return Inertia::render('Catalogos/Estados/Index', [
-            'estados' => $estados,
+            'estados' => $this->conBloqueos($estados),
             'filtros' => $filtros,
         ]);
     }
@@ -45,6 +46,14 @@ class EstadosController extends Controller
         return redirect()->route('estados.index')->with('success', 'Estado creado.');
     }
 
+    public function show(Estado $estado): Response
+    {
+        return Inertia::render('Catalogos/Estados/Show', [
+            'estado' => $estado,
+            ...$this->detalle($estado),
+        ]);
+    }
+
     public function edit(Estado $estado): Response
     {
         return Inertia::render('Catalogos/Estados/Edit', [
@@ -64,10 +73,11 @@ class EstadosController extends Controller
         return redirect()->route('estados.index')->with('success', 'Estado actualizado.');
     }
 
+    /**
+     * Sólo se elimina si ningún registro importante lo usa (ver asociaciones() del modelo).
+     */
     public function destroy(Estado $estado): RedirectResponse
     {
-        $estado->delete();
-
-        return redirect()->route('estados.index')->with('success', 'Estado eliminado.');
+        return $this->eliminarSiEsPosible($estado, "el estado \"{$estado->nombre}\"", 'estados.index', 'Estado eliminado.');
     }
 }

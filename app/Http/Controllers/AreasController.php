@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Diagnosticos\PerfilDiagnostico;
+use App\Http\Controllers\Concerns\EliminaSinAsociaciones;
 use App\Models\Area;
+use App\Models\Servicio;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,16 +15,17 @@ use Inertia\Response;
 
 class AreasController extends Controller
 {
+    use EliminaSinAsociaciones;
+
     public function index(): Response
     {
         return Inertia::render('Catalogos/Areas/Index', [
-            // Cada área viaja con sus miembros; 'usuarios' es el catálogo
-            // completo del que se eligen los que se van a agregar.
-            'areas' => Area::with('users:id,name')
+            // Los miembros viajan sólo para poder buscar un área por el
+            // nombre de alguno de sus usuarios.
+            'areas' => $this->conBloqueos(Area::with('users:id,name')
                 ->withCount('users')
                 ->orderBy('nombre')
-                ->get(),
-            'usuarios' => User::orderBy('name')->get(['id', 'name']),
+                ->get()),
         ]);
     }
 
@@ -45,6 +48,18 @@ class AreasController extends Controller
         return redirect()->route('areas.index')->with('success', 'Área creada.');
     }
 
+    public function show(Area $area): Response
+    {
+        return Inertia::render('Catalogos/Areas/Show', [
+            'area' => $area->load(['users' => fn ($q) => $q->orderBy('name')->select('users.id', 'users.name')]),
+            // Catálogo completo del que se eligen los usuarios a agregar.
+            'usuarios' => User::orderBy('name')->get(['id', 'name']),
+            'perfil' => $area->perfil_diagnostico?->etiqueta(),
+            'servicios' => Servicio::where('area_id', $area->id)->orderBy('clave')->get(['id', 'clave', 'descripcion']),
+            ...$this->detalle($area),
+        ]);
+    }
+
     public function edit(Area $area): Response
     {
         return Inertia::render('Catalogos/Areas/Edit', [
@@ -65,11 +80,12 @@ class AreasController extends Controller
         return redirect()->route('areas.index')->with('success', 'Área actualizada.');
     }
 
+    /**
+     * Sólo se elimina si ningún registro importante lo usa (ver asociaciones() del modelo).
+     */
     public function destroy(Area $area): RedirectResponse
     {
-        $area->delete();
-
-        return redirect()->route('areas.index')->with('success', 'Área eliminada.');
+        return $this->eliminarSiEsPosible($area, "el área \"{$area->nombre}\"", 'areas.index', 'Área eliminada.');
     }
 
     /**
@@ -84,13 +100,13 @@ class AreasController extends Controller
 
         $area->users()->syncWithoutDetaching([$validated['user_id']]);
 
-        return redirect()->route('areas.index')->with('success', 'Usuario agregado al área.');
+        return redirect()->route('areas.show', $area)->with('success', 'Usuario agregado al área.');
     }
 
     public function quitarUsuario(Area $area, User $user): RedirectResponse
     {
         $area->users()->detach($user->id);
 
-        return redirect()->route('areas.index')->with('success', 'Usuario quitado del área.');
+        return redirect()->route('areas.show', $area)->with('success', 'Usuario quitado del área.');
     }
 }

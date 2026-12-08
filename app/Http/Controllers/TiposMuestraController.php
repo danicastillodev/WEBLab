@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\BuscaEnCatalogo;
+use App\Http\Controllers\Concerns\EliminaSinAsociaciones;
 use App\Models\TipoMuestra;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,7 +18,7 @@ use Inertia\Response;
  */
 class TiposMuestraController extends Controller
 {
-    use BuscaEnCatalogo;
+    use BuscaEnCatalogo, EliminaSinAsociaciones;
 
     public function index(Request $request): Response
     {
@@ -29,7 +30,7 @@ class TiposMuestraController extends Controller
             ->withQueryString();
 
         return Inertia::render('Catalogos/TiposMuestra/Index', [
-            'tiposMuestra' => $tiposMuestra,
+            'tiposMuestra' => $this->conBloqueos($tiposMuestra),
             'filtros' => $filtros,
         ]);
     }
@@ -44,6 +45,16 @@ class TiposMuestraController extends Controller
         TipoMuestra::create($this->validado($request));
 
         return redirect()->route('tipos-muestra.index')->with('success', 'Tipo de muestra creado.');
+    }
+
+    public function show(TipoMuestra $tipoMuestra): Response
+    {
+        abort_unless($tipoMuestra->prueba_id === null, 404);
+
+        return Inertia::render('Catalogos/TiposMuestra/Show', [
+            'tipoMuestra' => $tipoMuestra->load(['servicios' => fn ($q) => $q->orderBy('clave')->select('servicios.id', 'servicios.clave', 'servicios.descripcion')]),
+            ...$this->detalle($tipoMuestra),
+        ]);
     }
 
     public function edit(TipoMuestra $tipoMuestra): Response
@@ -64,13 +75,14 @@ class TiposMuestraController extends Controller
         return redirect()->route('tipos-muestra.index')->with('success', 'Tipo de muestra actualizado.');
     }
 
+    /**
+     * Sólo se elimina si ningún registro importante lo usa (ver asociaciones() del modelo).
+     */
     public function destroy(TipoMuestra $tipoMuestra): RedirectResponse
     {
         abort_unless($tipoMuestra->prueba_id === null, 404);
 
-        $tipoMuestra->delete();
-
-        return redirect()->route('tipos-muestra.index')->with('success', 'Tipo de muestra eliminado.');
+        return $this->eliminarSiEsPosible($tipoMuestra, "el tipo de muestra \"{$tipoMuestra->nombre}\"", 'tipos-muestra.index', 'Tipo de muestra eliminado.');
     }
 
     private function validado(Request $request, ?TipoMuestra $tipoMuestra = null): array

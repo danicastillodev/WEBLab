@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\BuscaEnCatalogo;
+use App\Http\Controllers\Concerns\EliminaSinAsociaciones;
 use App\Models\Estado;
 use App\Models\Municipio;
 use Illuminate\Http\RedirectResponse;
@@ -13,7 +14,7 @@ use Inertia\Response;
 
 class MunicipiosController extends Controller
 {
-    use BuscaEnCatalogo;
+    use BuscaEnCatalogo, EliminaSinAsociaciones;
 
     public function index(Request $request): Response
     {
@@ -25,7 +26,7 @@ class MunicipiosController extends Controller
             ->withQueryString();
 
         return Inertia::render('Catalogos/Municipios/Index', [
-            'municipios' => $municipios,
+            'municipios' => $this->conBloqueos($municipios),
             'filtros' => $filtros,
         ]);
     }
@@ -55,6 +56,14 @@ class MunicipiosController extends Controller
         return redirect()->route('municipios.index')->with('success', 'Municipio creado.');
     }
 
+    public function show(Municipio $municipio): Response
+    {
+        return Inertia::render('Catalogos/Municipios/Show', [
+            'municipio' => $municipio->load('estado:id,nombre'),
+            ...$this->detalle($municipio),
+        ]);
+    }
+
     public function edit(Municipio $municipio): Response
     {
         return Inertia::render('Catalogos/Municipios/Edit', [
@@ -81,10 +90,11 @@ class MunicipiosController extends Controller
         return redirect()->route('municipios.index')->with('success', 'Municipio actualizado.');
     }
 
+    /**
+     * Sólo se elimina si ningún registro importante lo usa (ver asociaciones() del modelo).
+     */
     public function destroy(Municipio $municipio): RedirectResponse
     {
-        $municipio->delete();
-
-        return redirect()->route('municipios.index')->with('success', 'Municipio eliminado.');
+        return $this->eliminarSiEsPosible($municipio, "el municipio \"{$municipio->nombre}\"", 'municipios.index', 'Municipio eliminado.');
     }
 }

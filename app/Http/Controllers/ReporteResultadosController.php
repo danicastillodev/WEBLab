@@ -5,19 +5,64 @@ namespace App\Http\Controllers;
 use App\Models\DatosGeneral;
 use App\Models\Diagnostico;
 use App\Models\HistoriaClinica;
+use App\Models\Muestra;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Hoja de resultados (formato F070) de una historia clínica: una página por
- * cada análisis con diagnóstico emitido.
+ * Hoja de resultados (formato F070) de una historia clínica. Se imprime por
+ * análisis: primero una pantalla con todos los análisis, su estado y cuántas
+ * veces se ha impreso cada uno; de ahí se abre la vista previa de cada
+ * análisis emitido y, desde ella, se imprime (y se cuenta la impresión).
  */
 class ReporteResultadosController extends Controller
 {
-    public function __invoke(Request $request, HistoriaClinica $historiaClinica): Response
+    /** Pantalla con los análisis de la historia para elegir cuál imprimir. */
+    public function index(HistoriaClinica $historiaClinica): Response
     {
+        $historiaClinica->load([
+            'propietario:id,nombre,apellidos',
+            'muestras' => fn ($q) => $q->orderBy('id'),
+            'muestras.servicio:id,clave,siglas,descripcion',
+            'muestras.diagnostico:id,muestra_id,estado,fecha_emision,impresiones',
+        ]);
+
+        return Inertia::render('HistoriasClinicas/ResultadosAnalisis', [
+            'historia' => $historiaClinica->only(['id', 'numero_caso', 'propietario']),
+            'analisis' => $historiaClinica->muestras->map(fn (Muestra $m) => [
+                'id' => $m->id,
+                'clave' => $m->servicio?->clave,
+                'descripcion' => $m->servicio?->descripcion,
+                'cantidad' => $m->cantidad,
+                // Sin diagnóstico, el análisis está pendiente.
+                'estado' => $m->diagnostico?->estado ?? Diagnostico::ESTADO_PENDIENTE,
+                'fecha_emision' => $m->diagnostico?->fecha_emision,
+                'impresiones' => $m->diagnostico?->impresiones ?? 0,
+            ]),
+        ]);
+    }
+
+    /**
+     * Vista previa de la hoja de un análisis emitido. Verla no cuenta como
+     * impresión: eso lo hace imprimir(), desde el botón de la vista previa.
+     */
+    public function show(Request $request, HistoriaClinica $historiaClinica, Muestra $muestra): Response
+    {
+        $this->asegurarEmitido($historiaClinica, $muestra);
+
+        $muestra->load([
+            'servicio:id,clave,siglas,descripcion,metodo_id,analista_id,area_id',
+            'servicio.metodo:id,nombre',
+            'servicio.normas:id,nombre,descripcion',
+            'servicio.analista:id,nombre',
+            'tiposMuestra:id,nombre',
+            'diagnostico.muestras',
+            'diagnostico.emisor:id,name',
+        ]);
+
         $historiaClinica->load([
             'propietario:id,nombre,apellidos',
             'direccion.municipio:id,nombre',
@@ -28,52 +73,22 @@ class ReporteResultadosController extends Controller
             'raza:id,nombre',
             'funcionZootecnica:id,nombre',
             'muestras' => fn ($q) => $q->orderBy('id'),
-            'muestras.servicio:id,clave,siglas,descripcion,metodo_id,analista_id,area_id',
-            'muestras.servicio.area:id,perfil_diagnostico',
-            'muestras.servicio.metodo:id,nombre',
-            'muestras.servicio.normas:id,nombre,descripcion',
-            'muestras.servicio.analista:id,nombre',
-            'muestras.tiposMuestra:id,nombre',
-            'muestras.diagnostico.muestras',
-            'muestras.diagnostico.emisor:id,name',
+            'muestras.diagnostico:id,muestra_id,estado,impresiones',
         ]);
 
-        $emitidas = $historiaClinica->muestras
-            ->filter(fn ($m) => $m->diagnostico?->estado === Diagnostico::ESTADO_EMITIDO)
+        // Los análisis cancelados no se imprimen ni cuentan en "Diag. n de m".
+        $vigentes = $historiaClinica->muestras
+            ->reject(fn ($m) => $m->diagnostico?->estado === Diagnostico::ESTADO_CANCELADO)
             ->values();
 
-        abort_if($emitidas->isEmpty(), 404, 'La historia clínica todavía no tiene resultados emitidos.');
-
-        // Cada vez que se genera la hoja cuenta como una impresión de cada
-        // diagnóstico, y la historia queda marcada como impresa: del todo si
-        // ya están emitidos todos sus análisis no cancelados, si no, parcial.
-        DB::transaction(function () use ($historiaClinica, $emitidas) {
-            Diagnostico::whereIn('id', $emitidas->pluck('diagnostico.id'))->increment('impresiones');
-
-            $porTrabajar = $historiaClinica->muestras
-                ->reject(fn ($m) => $m->diagnostico?->estado === Diagnostico::ESTADO_CANCELADO)
-                ->count();
-
-            $historiaClinica->update([
-                'impreso' => $emitidas->count() >= $porTrabajar
-                    ? HistoriaClinica::IMPRESO_SI
-                    : HistoriaClinica::IMPRESO_PARCIAL,
-            ]);
-        });
-
-        $emitidas->each(fn ($m) => $m->diagnostico->impresiones++);
-
         // Sólo el PCR de influenza aviar lleva el QR para validar el
-        // resultado; el folio se crea la primera vez que se imprime.
-        // También firma el médico responsable de influenza aviar en lugar
-        // del analista.
-        $emitidas->each(function ($m) {
-            $esInfluenzaAviarPcr = (bool) $m->servicio?->esInfluenzaAviarPcr();
-            $m->setAttribute('es_influenza_aviar_pcr', $esInfluenzaAviarPcr);
-            $m->setAttribute('url_validacion', $esInfluenzaAviarPcr
-                ? config('services.validacion.url').'?folio='.$m->diagnostico->asegurarFolioValidacion()
-                : null);
-        });
+        // resultado (el folio se crea la primera vez que se genera la hoja) y firma
+        // el médico responsable de influenza aviar en lugar del emisor.
+        $esInfluenzaAviarPcr = (bool) $muestra->servicio?->esInfluenzaAviarPcr();
+        $muestra->setAttribute('es_influenza_aviar_pcr', $esInfluenzaAviarPcr);
+        $muestra->setAttribute('url_validacion', $esInfluenzaAviarPcr
+            ? config('services.validacion.url').'?folio='.$muestra->diagnostico->asegurarFolioValidacion()
+            : null);
 
         return Inertia::render('HistoriasClinicas/Resultados', [
             'historia' => $historiaClinica->only([
@@ -81,10 +96,50 @@ class ReporteResultadosController extends Controller
                 'animales_explotacion', 'medico_muestra', 'propietario', 'direccion', 'explotacion',
                 'especie', 'raza', 'funcionZootecnica',
             ]),
-            'analisis' => $emitidas,
+            'muestra' => $muestra,
+            'numero' => $vigentes->search(fn ($m) => $m->id === $muestra->id) + 1,
+            'total' => $vigentes->count(),
             'datosGenerales' => DatosGeneral::with(['municipio:id,nombre', 'estado:id,nombre'])->first(),
             'usuario' => $request->user()->username ?? $request->user()->name,
             'fechaImpresion' => now()->format('d/m/Y H:i'),
         ]);
+    }
+
+    /**
+     * Registra una impresión de la hoja de un análisis: suma uno a su número
+     * de impresión. La historia queda impresa del todo cuando cada análisis
+     * no cancelado se ha impreso al menos una vez; si no, en parte.
+     */
+    public function imprimir(HistoriaClinica $historiaClinica, Muestra $muestra): JsonResponse
+    {
+        $this->asegurarEmitido($historiaClinica, $muestra);
+
+        DB::transaction(function () use ($historiaClinica, $muestra) {
+            $muestra->diagnostico->increment('impresiones');
+
+            $todosImpresos = $historiaClinica->muestras()->with('diagnostico:id,muestra_id,estado,impresiones')->get()
+                ->reject(fn ($m) => $m->diagnostico?->estado === Diagnostico::ESTADO_CANCELADO)
+                ->every(fn ($m) => ($m->diagnostico?->impresiones ?? 0) > 0);
+
+            $historiaClinica->update([
+                'impreso' => $todosImpresos ? HistoriaClinica::IMPRESO_SI : HistoriaClinica::IMPRESO_PARCIAL,
+            ]);
+        });
+
+        return response()->json([
+            'impresiones' => $muestra->diagnostico->impresiones,
+            'fechaImpresion' => now()->format('d/m/Y H:i'),
+        ]);
+    }
+
+    /** Sólo tienen hoja los análisis emitidos de la propia historia. */
+    private function asegurarEmitido(HistoriaClinica $historiaClinica, Muestra $muestra): void
+    {
+        abort_unless($muestra->historia_clinica_id === $historiaClinica->id, 404);
+        abort_unless(
+            $muestra->diagnostico?->estado === Diagnostico::ESTADO_EMITIDO,
+            404,
+            'El análisis todavía no tiene resultado emitido.',
+        );
     }
 }

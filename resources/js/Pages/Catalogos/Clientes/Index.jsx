@@ -1,11 +1,12 @@
+import AccionesFila from '@/Components/Catalogo/AccionesFila';
+import { filaVer } from '@/Components/Catalogo/catalogo';
+import MensajesFlash from '@/Components/Catalogo/MensajesFlash';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { formatDomicilio } from './Partials/ClienteForm';
 
 export default function Index({ clientes, estados, filtros, puede: permisos }) {
-    const { flash } = usePage().props;
-
     const [form, setForm] = useState({
         buscar: filtros.buscar ?? '',
         estado_id: filtros.estado_id ?? '',
@@ -32,11 +33,6 @@ export default function Index({ clientes, estados, filtros, puede: permisos }) {
         router.get(route('clientes.index'), { ...filtros, page }, { preserveState: true, replace: true });
     }
 
-    function handleDelete(cliente) {
-        if (confirm(`¿Seguro que deseas eliminar al cliente "${cliente.nombre}"?`)) {
-            router.delete(route('clientes.destroy', cliente.id), { preserveScroll: true });
-        }
-    }
 
     const inputClass = 'block w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm shadow-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand';
 
@@ -60,16 +56,7 @@ export default function Index({ clientes, estados, filtros, puede: permisos }) {
 
             <div className="py-12">
                 <div className="mx-auto max-w-6xl sm:px-6 lg:px-8">
-                    {flash?.success && (
-                        <div className="mb-4 rounded-md bg-green-50 px-4 py-3 text-sm text-green-700">
-                            {flash.success}
-                        </div>
-                    )}
-                    {flash?.error && (
-                        <div className="mb-4 rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">
-                            {flash.error}
-                        </div>
-                    )}
+                    <MensajesFlash />
 
                     <form onSubmit={buscar} className="mb-4 rounded-lg bg-white p-4 shadow-sm">
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -133,7 +120,7 @@ export default function Index({ clientes, estados, filtros, puede: permisos }) {
                                     </tr>
                                 )}
                                 {clientes.data.map((cliente) => (
-                                    <tr key={cliente.id}>
+                                    <tr key={cliente.id} {...filaVer(route('clientes.show', cliente.id))}>
                                         <td className="px-6 py-4 text-sm font-medium text-gray-900">{cliente.nombre}</td>
                                         <td className="px-6 py-4 font-mono text-sm text-gray-500">{cliente.rfc ?? '—'}</td>
                                         <td className="px-6 py-4 text-sm text-gray-500">{cliente.telefono ?? '—'}</td>
@@ -142,25 +129,15 @@ export default function Index({ clientes, estados, filtros, puede: permisos }) {
                                             {[cliente.municipio?.nombre, cliente.estado?.nombre].filter(Boolean).join(', ') || '—'}
                                         </td>
                                         <td className="px-6 py-4 text-sm text-gray-500">{cliente.notas_pago_count}</td>
-                                        <td className="whitespace-nowrap px-6 py-4 text-right text-sm">
-                                            {permisos.editar && (
-                                                <Link
-                                                    href={route('clientes.edit', cliente.id)}
-                                                    className="mr-4 text-indigo-600 hover:text-indigo-900"
-                                                >
-                                                    Editar
-                                                </Link>
-                                            )}
-                                            {permisos.eliminar && (
-                                                <button
-                                                    onClick={() => handleDelete(cliente)}
-                                                    disabled={cliente.notas_pago_count > 0}
-                                                    title={cliente.notas_pago_count > 0 ? 'Tiene notas de pago, no se puede eliminar' : undefined}
-                                                    className="text-red-600 hover:text-red-900 disabled:cursor-not-allowed disabled:opacity-40"
-                                                >
-                                                    Eliminar
-                                                </button>
-                                            )}
+                                        <td className="px-6 py-3 text-right text-sm">
+                                            <AccionesFila
+                                                verHref={route('clientes.show', cliente.id)}
+                                                editarHref={route('clientes.edit', cliente.id)}
+                                                eliminarHref={route('clientes.destroy', cliente.id)}
+                                                descripcion={`al cliente "${cliente.nombre}"`}
+                                                bloqueos={cliente.bloqueos_eliminar}
+                                                permisos={permisos}
+                                            />
                                         </td>
                                     </tr>
                                 ))}

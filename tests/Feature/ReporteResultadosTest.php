@@ -17,7 +17,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Hoja de resultados (F070): una página por análisis con diagnóstico emitido.
+ * Hoja de resultados (F070): una pantalla con los análisis de la historia y
+ * una hoja por cada análisis emitido, que se imprime por separado.
  */
 class ReporteResultadosTest extends TestCase
 {
@@ -70,49 +71,114 @@ class ReporteResultadosTest extends TestCase
         return $muestra;
     }
 
-    public function test_sin_diagnosticos_emitidos_no_hay_hoja(): void
+    private function vistaPrevia(Muestra $muestra)
     {
-        $this->analisis('BRT', Diagnostico::ESTADO_EN_PROCESO);
-
-        $this->actingAs($this->admin)
-            ->get(route('historias-clinicas.resultados', $this->historia))
-            ->assertNotFound();
+        return $this->actingAs($this->admin)
+            ->get(route('historias-clinicas.vista-previa-resultado', [$this->historia, $muestra]));
     }
 
-    public function test_genera_una_hoja_por_analisis_emitido_y_cuenta_la_impresion(): void
+    private function imprimir(Muestra $muestra)
+    {
+        return $this->actingAs($this->admin)
+            ->postJson(route('historias-clinicas.imprimir-resultado', [$this->historia, $muestra]));
+    }
+
+    public function test_lista_todos_los_analisis_con_su_estado_y_numero_de_impresion(): void
     {
         $emitido = $this->analisis('BRT', Diagnostico::ESTADO_EMITIDO);
+        $emitido->diagnostico->forceFill(['impresiones' => 2])->save();
         $this->analisis('COPRO', Diagnostico::ESTADO_EN_PROCESO);
         $this->analisis('HEM');
+        $this->analisis('PCR', Diagnostico::ESTADO_CANCELADO);
 
         $this->actingAs($this->admin)
             ->get(route('historias-clinicas.resultados', $this->historia))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->component('HistoriasClinicas/Resultados')
-                ->has('analisis', 1)
-                ->where('analisis.0.id', $emitido->id)
-                ->where('analisis.0.servicio.siglas', 'BRT')
-                ->where('analisis.0.diagnostico.impresiones', 1)
-                ->where('historia.numero_caso', $this->historia->numero_caso));
+                ->component('HistoriasClinicas/ResultadosAnalisis')
+                ->where('historia.numero_caso', $this->historia->numero_caso)
+                ->has('analisis', 4)
+                ->where('analisis.0.clave', 'BRT')
+                ->where('analisis.0.estado', Diagnostico::ESTADO_EMITIDO)
+                ->where('analisis.0.impresiones', 2)
+                ->where('analisis.1.estado', Diagnostico::ESTADO_EN_PROCESO)
+                ->where('analisis.1.impresiones', 0)
+                ->where('analisis.2.estado', Diagnostico::ESTADO_PENDIENTE)
+                ->where('analisis.3.estado', Diagnostico::ESTADO_CANCELADO));
 
-        $this->assertSame(1, $emitido->diagnostico->fresh()->impresiones);
-        // Quedan análisis por emitir: la historia está impresa en parte.
+        // Ver la lista no cuenta como impresión.
+        $this->assertSame(2, $emitido->diagnostico->fresh()->impresiones);
+    }
+
+    public function test_un_analisis_sin_resultado_emitido_no_tiene_hoja(): void
+    {
+        foreach ([$this->analisis('BRT', Diagnostico::ESTADO_EN_PROCESO), $this->analisis('HEM')] as $muestra) {
+            $this->vistaPrevia($muestra)->assertNotFound();
+            $this->imprimir($muestra)->assertNotFound();
+        }
+    }
+
+    public function test_un_analisis_de_otra_historia_no_tiene_hoja_en_esta(): void
+    {
+        $ajeno = HistoriaClinica::create($this->historia->only([
+            'propietario_id', 'direccion_id', 'especie_id', 'raza_id', 'fecha_recepcion', 'edad_unidad',
+        ]));
+        $servicio = Servicio::create(['clave' => 'OTRO', 'descripcion' => 'Otro', 'activo' => true]);
+        $muestra = $ajeno->muestras()->create(['servicio_id' => $servicio->id, 'cantidad' => 1]);
+        Diagnostico::create(['muestra_id' => $muestra->id, 'estado' => Diagnostico::ESTADO_EMITIDO, 'fecha_realizacion' => '2026-08-28']);
+
+        $this->vistaPrevia($muestra)->assertNotFound();
+        $this->imprimir($muestra)->assertNotFound();
+        $this->assertSame(0, $muestra->diagnostico->fresh()->impresiones);
+    }
+
+    public function test_la_vista_previa_muestra_la_hoja_sin_contar_impresion(): void
+    {
+        $this->analisis('BRT', Diagnostico::ESTADO_EMITIDO);
+        $copro = $this->analisis('COPRO', Diagnostico::ESTADO_EMITIDO);
+        $this->analisis('HEM', Diagnostico::ESTADO_EN_PROCESO);
+
+        $this->vistaPrevia($copro)
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('HistoriasClinicas/Resultados')
+                ->where('muestra.id', $copro->id)
+                ->where('muestra.servicio.siglas', 'COPRO')
+                ->where('muestra.diagnostico.impresiones', 0)
+                ->where('numero', 2)
+                ->where('total', 3)
+                ->where('historia.numero_caso', $this->historia->numero_caso));
+        $this->vistaPrevia($copro);
+
+        $this->assertSame(0, $copro->diagnostico->fresh()->impresiones);
+        $this->assertSame(HistoriaClinica::IMPRESO_NO, $this->historia->fresh()->impreso);
+    }
+
+    public function test_imprimir_suma_una_impresion_solo_al_analisis_impreso(): void
+    {
+        $brt = $this->analisis('BRT', Diagnostico::ESTADO_EMITIDO);
+        $copro = $this->analisis('COPRO', Diagnostico::ESTADO_EMITIDO);
+
+        $this->imprimir($copro)->assertOk()->assertJsonPath('impresiones', 1);
+        $this->imprimir($copro)->assertOk()->assertJsonPath('impresiones', 2);
+
+        $this->assertSame(2, $copro->diagnostico->fresh()->impresiones);
+        $this->assertSame(0, $brt->diagnostico->fresh()->impresiones);
+        // Quedan análisis sin imprimir: la historia está impresa en parte.
         $this->assertSame(HistoriaClinica::IMPRESO_PARCIAL, $this->historia->fresh()->impreso);
     }
 
-    public function test_con_todo_emitido_la_historia_queda_impresa_y_las_reimpresiones_se_cuentan(): void
+    public function test_la_historia_queda_impresa_cuando_cada_analisis_se_imprimio(): void
     {
-        $emitido = $this->analisis('BRT', Diagnostico::ESTADO_EMITIDO);
+        $brt = $this->analisis('BRT', Diagnostico::ESTADO_EMITIDO);
+        $copro = $this->analisis('COPRO', Diagnostico::ESTADO_EMITIDO);
         // Un análisis cancelado no se espera para dar la historia por impresa.
-        $this->analisis('COPRO', Diagnostico::ESTADO_CANCELADO);
+        $this->analisis('PCR', Diagnostico::ESTADO_CANCELADO);
 
-        $this->actingAs($this->admin)->get(route('historias-clinicas.resultados', $this->historia))->assertOk();
-        $this->actingAs($this->admin)
-            ->get(route('historias-clinicas.resultados', $this->historia))
-            ->assertInertia(fn ($page) => $page->where('analisis.0.diagnostico.impresiones', 2));
+        $this->imprimir($brt);
+        $this->assertSame(HistoriaClinica::IMPRESO_PARCIAL, $this->historia->fresh()->impreso);
 
-        $this->assertSame(2, $emitido->diagnostico->fresh()->impresiones);
+        $this->imprimir($copro);
         $this->assertSame(HistoriaClinica::IMPRESO_SI, $this->historia->fresh()->impreso);
     }
 
@@ -121,18 +187,25 @@ class ReporteResultadosTest extends TestCase
         $emitido = $this->analisis('PCR', Diagnostico::ESTADO_EMITIDO);
         $emitido->diagnostico->update(['extras' => ['observaciones' => ['texto' => 'Repetir en 15 días.']]]);
 
-        $this->actingAs($this->admin)
-            ->get(route('historias-clinicas.resultados', $this->historia))
+        $this->vistaPrevia($emitido)
             ->assertInertia(fn ($page) => $page
-                ->where('analisis.0.diagnostico.extras.observaciones.texto', 'Repetir en 15 días.'));
+                ->where('muestra.diagnostico.extras.observaciones.texto', 'Repetir en 15 días.'));
     }
 
     public function test_requiere_permiso_para_ver_historias(): void
     {
-        $this->analisis('BRT', Diagnostico::ESTADO_EMITIDO);
+        $emitido = $this->analisis('BRT', Diagnostico::ESTADO_EMITIDO);
+        $sinPermiso = User::factory()->create(['es_admin' => false]);
 
-        $this->actingAs(User::factory()->create(['es_admin' => false]))
+        $this->actingAs($sinPermiso)
             ->get(route('historias-clinicas.resultados', $this->historia))
             ->assertForbidden();
+        $this->actingAs($sinPermiso)
+            ->get(route('historias-clinicas.vista-previa-resultado', [$this->historia, $emitido]))
+            ->assertForbidden();
+        $this->actingAs($sinPermiso)
+            ->postJson(route('historias-clinicas.imprimir-resultado', [$this->historia, $emitido]))
+            ->assertForbidden();
+        $this->assertSame(0, $emitido->diagnostico->fresh()->impresiones);
     }
 }

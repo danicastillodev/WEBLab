@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\EliminaSinAsociaciones;
 use App\Http\Requests\ClienteRequest;
 use App\Models\Cliente;
 use App\Models\Estado;
@@ -17,6 +18,8 @@ use Inertia\Response;
  */
 class ClientesController extends Controller
 {
+    use EliminaSinAsociaciones;
+
     public function index(Request $request): Response
     {
         $filtros = $request->only(['buscar', 'estado_id']);
@@ -32,7 +35,7 @@ class ClientesController extends Controller
             ->withQueryString();
 
         return Inertia::render('Catalogos/Clientes/Index', [
-            'clientes' => $clientes,
+            'clientes' => $this->conBloqueos($clientes),
             'estados' => Estado::orderBy('nombre')->get(['id', 'nombre']),
             'filtros' => $filtros,
             'puede' => collect(['crear', 'editar', 'eliminar'])
@@ -52,6 +55,14 @@ class ClientesController extends Controller
         return redirect()->route('clientes.index')->with('success', 'Cliente creado.');
     }
 
+    public function show(Cliente $cliente): Response
+    {
+        return Inertia::render('Catalogos/Clientes/Show', [
+            'cliente' => $cliente->load(['estado:id,nombre', 'municipio:id,nombre']),
+            ...$this->detalle($cliente),
+        ]);
+    }
+
     public function edit(Cliente $cliente): Response
     {
         return Inertia::render('Catalogos/Clientes/Edit', ['cliente' => $cliente] + $this->catalogos());
@@ -64,19 +75,12 @@ class ClientesController extends Controller
         return redirect()->route('clientes.index')->with('success', 'Cliente actualizado.');
     }
 
+    /**
+     * Sólo se elimina si ningún registro importante lo usa (ver asociaciones() del modelo).
+     */
     public function destroy(Cliente $cliente): RedirectResponse
     {
-        if ($cliente->notasPago()->exists()) {
-            return back()->with('error', "No se puede eliminar a {$cliente->nombre}: ya tiene notas de pago.");
-        }
-
-        if ($cliente->notasAbono()->exists()) {
-            return back()->with('error', "No se puede eliminar a {$cliente->nombre}: ya tiene notas de abono.");
-        }
-
-        $cliente->delete();
-
-        return redirect()->route('clientes.index')->with('success', 'Cliente eliminado.');
+        return $this->eliminarSiEsPosible($cliente, "a \"{$cliente->nombre}\"", 'clientes.index', 'Cliente eliminado.');
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\BuscaEnCatalogo;
+use App\Http\Controllers\Concerns\EliminaSinAsociaciones;
 use App\Models\Norma;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,7 +18,7 @@ use Inertia\Response;
  */
 class NormasController extends Controller
 {
-    use BuscaEnCatalogo;
+    use BuscaEnCatalogo, EliminaSinAsociaciones;
 
     public function index(Request $request): Response
     {
@@ -34,7 +35,7 @@ class NormasController extends Controller
             ->withQueryString();
 
         return Inertia::render('Catalogos/Normas/Index', [
-            'normas' => $normas,
+            'normas' => $this->conBloqueos($normas),
             'filtros' => $filtros,
         ]);
     }
@@ -49,6 +50,14 @@ class NormasController extends Controller
         Norma::create($this->validado($request));
 
         return redirect()->route('normas.index')->with('success', 'Norma creada.');
+    }
+
+    public function show(Norma $norma): Response
+    {
+        return Inertia::render('Catalogos/Normas/Show', [
+            'norma' => $norma->load(['servicios' => fn ($q) => $q->orderBy('clave')->select('servicios.id', 'servicios.clave', 'servicios.descripcion')]),
+            ...$this->detalle($norma),
+        ]);
     }
 
     public function edit(Norma $norma): Response
@@ -79,19 +88,11 @@ class NormasController extends Controller
     }
 
     /**
-     * Sólo se elimina si ningún análisis la tiene asignada.
+     * Sólo se elimina si ningún registro importante lo usa (ver asociaciones() del modelo).
      */
     public function destroy(Norma $norma): RedirectResponse
     {
-        $asignados = $norma->servicios()->count();
-
-        if ($asignados > 0) {
-            return back()->with('error', "No se puede eliminar \"{$norma->nombre}\": está asignada a {$asignados} análisis. Puede desactivarla.");
-        }
-
-        $norma->delete();
-
-        return redirect()->route('normas.index')->with('success', 'Norma eliminada.');
+        return $this->eliminarSiEsPosible($norma, "la norma \"{$norma->nombre}\"", 'normas.index', 'Norma eliminada.');
     }
 
     private function validado(Request $request, ?Norma $norma = null): array

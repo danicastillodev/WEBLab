@@ -13,7 +13,6 @@ use App\Models\Servicio;
 use App\Models\TipoMuestra;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class ServiciosTest extends TestCase
@@ -100,7 +99,7 @@ class ServiciosTest extends TestCase
         $this->assertDatabaseHas('servicios', ['id' => $servicio->id, 'activo' => false]);
     }
 
-    public function test_desactiva_y_reactiva_un_servicio_en_lugar_de_eliminarlo(): void
+    public function test_desactiva_y_reactiva_un_servicio(): void
     {
         $servicio = Servicio::create(['clave' => 'PCR11', 'descripcion' => 'DETECCION VIRAL POR PCR']);
 
@@ -111,8 +110,6 @@ class ServiciosTest extends TestCase
 
         $this->patch(route('servicios.update-activo', $servicio))->assertSessionHas('success', 'Análisis activado.');
         $this->assertTrue($servicio->fresh()->activo);
-
-        $this->assertFalse(Route::has('servicios.destroy'));
     }
 
     public function test_al_desactivar_un_analisis_se_desactivan_sus_productos(): void

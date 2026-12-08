@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\DatosGeneral;
+use App\Models\Diagnostico;
 use App\Models\Direccion;
 use App\Models\Especie;
 use App\Models\Estado;
@@ -15,6 +16,7 @@ use App\Models\Propietario;
 use App\Models\Prueba;
 use App\Models\Raza;
 use App\Models\Servicio;
+use App\Models\TipoMuestra;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -52,6 +54,9 @@ class HistoriasClinicasController extends Controller
         $impreso = in_array($impreso, HistoriaClinica::IMPRESOS, true) ? $impreso : '';
 
         $historias = HistoriaClinica::with(['propietario', 'creadoPor'])
+            // El botón de imprimir resultados sale en cuanto hay un análisis emitido.
+            ->withExists(['muestras as tiene_resultados' => fn ($q) => $q
+                ->whereHas('diagnostico', fn ($d) => $d->where('estado', Diagnostico::ESTADO_EMITIDO))])
             ->when($porDefecto, fn ($q) => $q
                 ->whereDate('fecha_recepcion', $defecto['fecha_desde'])
                 ->where('ejercicio', $defecto['ejercicio'])
@@ -224,6 +229,30 @@ class HistoriasClinicasController extends Controller
             ?? Raza::create(['nombre' => $nombre, 'especie_id' => $validated['especie_id']]);
 
         return response()->json($raza);
+    }
+
+    /**
+     * Agrega un tipo de muestra a un análisis desde la captura de la historia,
+     * sin pasar por el catálogo. Si el tipo ya existe en el catálogo general
+     * (sin importar mayúsculas) se reutiliza; si no, se crea. En ambos casos
+     * queda asignado al análisis.
+     */
+    public function storeTipoMuestra(Request $request): JsonResponse
+    {
+        // Igual que en el catálogo de tipos de muestra: se guarda en mayúsculas.
+        $request->merge(['nombre' => mb_strtoupper(trim((string) $request->input('nombre')))]);
+
+        $validated = $request->validate([
+            'nombre' => ['required', 'string', 'max:150'],
+            'servicio_id' => ['required', 'integer', 'exists:servicios,id'],
+        ]);
+
+        $tipo = TipoMuestra::general()->where('nombre', $validated['nombre'])->first()
+            ?? TipoMuestra::create(['nombre' => $validated['nombre'], 'prueba_id' => null]);
+
+        Servicio::findOrFail($validated['servicio_id'])->tiposMuestra()->syncWithoutDetaching([$tipo->id]);
+
+        return response()->json($tipo->only(['id', 'nombre']));
     }
 
     /*

@@ -5,6 +5,7 @@ namespace App\Diagnosticos\Bloques;
 use App\Diagnosticos\Bloque;
 use App\Models\Diagnostico;
 use App\Models\Muestra;
+use Closure;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -42,7 +43,28 @@ class InformacionAdicional extends Bloque
             'conservar' => ['nullable', 'array'],
             'conservar.*' => ['string'],
             'nuevos' => ['nullable', 'array', 'max:'.self::MAXIMO_ARCHIVOS],
-            'nuevos.*' => ['file', 'max:'.self::MAXIMO_KB, 'mimes:'.implode(',', self::EXTENSIONES)],
+            // El tamaño se revisa primero y con su propio mensaje, que nombra
+            // el archivo: la regla max diría "nuevos.0 no debe ser mayor de
+            // 10240 kilobytes".
+            'nuevos.*' => ['bail', $this->revisarTamano(...), 'file', 'mimes:'.implode(',', self::EXTENSIONES)],
+        ];
+    }
+
+    /** Rechaza el archivo que pasa del máximo, nombrándolo. */
+    private function revisarTamano(string $atributo, mixed $archivo, Closure $fail): void
+    {
+        if ($archivo instanceof UploadedFile && $archivo->getSize() > self::MAXIMO_KB * 1024) {
+            $tamano = round($archivo->getSize() / 1024 / 1024, 1);
+            $fail("«{$archivo->getClientOriginalName()}» pesa {$tamano} MB; el máximo es ".(self::MAXIMO_KB / 1024).' MB por archivo.');
+        }
+    }
+
+    public function mensajes(): array
+    {
+        // Lo que pasa del upload_max_filesize de PHP ya no llega: Laravel lo
+        // rechaza como "uploaded" antes de correr las reglas.
+        return [
+            'nuevos.*.uploaded' => 'Un archivo es más grande de lo que acepta el servidor ('.round(self::maximoKb() / 1024, 1).' MB) y no se pudo subir.',
         ];
     }
 
@@ -79,13 +101,39 @@ class InformacionAdicional extends Bloque
                 'tamano' => $archivo['tamano'],
                 'url' => route('diagnosticos.archivo', [$muestra, $archivo['id']]),
             ], $this->archivos($diagnostico)),
-            'maximoKb' => self::MAXIMO_KB,
+            // El navegador revisa estos límites antes de enviar: lo que pasa
+            // de upload_max_filesize o post_max_size, PHP ya no lo entrega y
+            // no hay forma de contestar con un mensaje claro.
+            'maximoKb' => self::maximoKb(),
+            'maximoEnvioKb' => self::kbDeIni(ini_get('post_max_size')),
             'maximoArchivos' => self::MAXIMO_ARCHIVOS,
             'extensiones' => self::EXTENSIONES,
             // Para guardar sólo los archivos cuando el diagnóstico ya no se
             // puede modificar (DiagnosticosController::guardarArchivos).
             'urlGuardar' => route('diagnosticos.archivos', $muestra),
         ];
+    }
+
+    /** Tamaño máximo por archivo: el del sistema, o el de PHP si es menor. */
+    public static function maximoKb(): int
+    {
+        $php = self::kbDeIni(ini_get('upload_max_filesize'));
+
+        return $php > 0 ? min(self::MAXIMO_KB, $php) : self::MAXIMO_KB;
+    }
+
+    /** "8M" → 8192; "0" o vacío (sin límite) → 0. */
+    private static function kbDeIni(string|false $valor): int
+    {
+        $valor = trim((string) $valor);
+        $numero = (float) $valor;
+
+        return (int) match (strtolower(substr($valor, -1))) {
+            'g' => $numero * 1024 * 1024,
+            'm' => $numero * 1024,
+            'k' => $numero,
+            default => $numero / 1024,
+        };
     }
 
     /** @return list<array{id: string, nombre: string, ruta: string, tamano: int}> */

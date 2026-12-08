@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\EliminaSinAsociaciones;
 use App\Models\Analista;
 use App\Models\Area;
 use App\Models\Categoria;
@@ -20,6 +21,8 @@ use Inertia\Response;
 
 class ServiciosController extends Controller
 {
+    use EliminaSinAsociaciones;
+
     /**
      * Catálogos que se pueden ampliar desde el formulario del análisis.
      */
@@ -56,7 +59,7 @@ class ServiciosController extends Controller
             ->withQueryString();
 
         return Inertia::render('Catalogos/Servicios/Index', [
-            'servicios' => $servicios,
+            'servicios' => $this->conBloqueos($servicios),
             'areas' => Area::orderBy('nombre')->get(['id', 'nombre']),
             'metodos' => Metodo::orderBy('nombre')->get(['id', 'nombre']),
             'filtros' => $filtros,
@@ -82,6 +85,19 @@ class ServiciosController extends Controller
         });
 
         return redirect()->route('servicios.index')->with('success', 'Análisis creado.');
+    }
+
+    public function show(Servicio $servicio): Response
+    {
+        return Inertia::render('Catalogos/Servicios/Show', [
+            'servicio' => $servicio->load([
+                'area:id,nombre', 'metodo:id,nombre', 'categoria:id,nombre', 'analista:id,nombre',
+                'normas' => fn ($q) => $q->orderBy('nombre'),
+                'tiposMuestra' => fn ($q) => $q->orderBy('nombre'),
+                'productos' => fn ($q) => $q->orderBy('nombre'),
+            ]),
+            ...$this->detalle($servicio),
+        ]);
     }
 
     public function edit(Servicio $servicio): Response
@@ -201,6 +217,14 @@ class ServiciosController extends Controller
         $registro->delete();
 
         return response()->json(['id' => $registro->id]);
+    }
+
+    /**
+     * Sólo se elimina si ningún registro importante lo usa (ver asociaciones() del modelo).
+     */
+    public function destroy(Servicio $servicio): RedirectResponse
+    {
+        return $this->eliminarSiEsPosible($servicio, "el análisis \"{$servicio->clave}\"", 'servicios.index', 'Análisis eliminado.');
     }
 
     private function registroEditable(string $catalogo, int $id): Model

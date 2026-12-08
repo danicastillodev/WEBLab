@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\BuscaEnCatalogo;
+use App\Http\Controllers\Concerns\EliminaSinAsociaciones;
 use App\Models\Especie;
 use App\Models\Producto;
 use App\Models\Prueba;
@@ -13,7 +14,7 @@ use Inertia\Response;
 
 class PruebasController extends Controller
 {
-    use BuscaEnCatalogo;
+    use BuscaEnCatalogo, EliminaSinAsociaciones;
 
     public function index(Request $request): Response
     {
@@ -25,7 +26,7 @@ class PruebasController extends Controller
             ->withQueryString();
 
         return Inertia::render('Catalogos/Pruebas/Index', [
-            'pruebas' => $pruebas,
+            'pruebas' => $this->conBloqueos($pruebas),
             'filtros' => $filtros,
         ]);
     }
@@ -51,6 +52,14 @@ class PruebasController extends Controller
         return redirect()->route('pruebas.index')->with('success', 'Prueba creada.');
     }
 
+    public function show(Prueba $prueba): Response
+    {
+        return Inertia::render('Catalogos/Pruebas/Show', [
+            'prueba' => $prueba->load(['especie:id,nombre', 'producto:id,nombre', 'tiposMuestra' => fn ($q) => $q->orderBy('nombre')]),
+            ...$this->detalle($prueba),
+        ]);
+    }
+
     public function edit(Prueba $prueba): Response
     {
         return Inertia::render('Catalogos/Pruebas/Edit', [
@@ -73,10 +82,11 @@ class PruebasController extends Controller
         return redirect()->route('pruebas.index')->with('success', 'Prueba actualizada.');
     }
 
+    /**
+     * Sólo se elimina si ningún registro importante lo usa (ver asociaciones() del modelo).
+     */
     public function destroy(Prueba $prueba): RedirectResponse
     {
-        $prueba->delete();
-
-        return redirect()->route('pruebas.index')->with('success', 'Prueba eliminada.');
+        return $this->eliminarSiEsPosible($prueba, "la prueba \"{$prueba->nombre}\"", 'pruebas.index', 'Prueba eliminada.');
     }
 }

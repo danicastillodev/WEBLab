@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\EliminaSinAsociaciones;
 use App\Models\Especie;
 use App\Models\FuncionZootecnica;
 use Illuminate\Http\RedirectResponse;
@@ -13,16 +14,18 @@ use Inertia\Response;
 
 class FuncionZootecnicasController extends Controller
 {
+    use EliminaSinAsociaciones;
+
     public function index(Request $request): Response
     {
         $buscar = trim((string) $request->query('buscar', ''));
 
         return Inertia::render('Catalogos/FuncionZootecnicas/Index', [
-            'funciones' => FuncionZootecnica::with(['especies' => fn ($q) => $q->orderBy('nombre')->select('especies.id', 'especies.nombre')])
+            'funciones' => $this->conBloqueos(FuncionZootecnica::with(['especies' => fn ($q) => $q->orderBy('nombre')->select('especies.id', 'especies.nombre')])
                 ->when($buscar !== '', fn ($q) => $q->where('nombre', 'like', "%{$buscar}%"))
                 ->orderBy('nombre')
                 ->paginate(15)
-                ->withQueryString(),
+                ->withQueryString()),
             'buscar' => $buscar,
         ]);
     }
@@ -46,6 +49,14 @@ class FuncionZootecnicasController extends Controller
         return redirect()->route('funcion-zootecnicas.index')->with('success', 'Función zootécnica creada.');
     }
 
+    public function show(FuncionZootecnica $funcionZootecnica): Response
+    {
+        return Inertia::render('Catalogos/FuncionZootecnicas/Show', [
+            'funcion' => $funcionZootecnica->load(['especies' => fn ($q) => $q->orderBy('nombre')->select('especies.id', 'especies.nombre')]),
+            ...$this->detalle($funcionZootecnica),
+        ]);
+    }
+
     public function edit(FuncionZootecnica $funcionZootecnica): Response
     {
         return Inertia::render('Catalogos/FuncionZootecnicas/Edit', [
@@ -67,11 +78,12 @@ class FuncionZootecnicasController extends Controller
         return redirect()->route('funcion-zootecnicas.index')->with('success', 'Función zootécnica actualizada.');
     }
 
+    /**
+     * Sólo se elimina si ningún registro importante lo usa (ver asociaciones() del modelo).
+     */
     public function destroy(FuncionZootecnica $funcionZootecnica): RedirectResponse
     {
-        $funcionZootecnica->delete();
-
-        return redirect()->route('funcion-zootecnicas.index')->with('success', 'Función zootécnica eliminada.');
+        return $this->eliminarSiEsPosible($funcionZootecnica, "la función \"{$funcionZootecnica->nombre}\"", 'funcion-zootecnicas.index', 'Función zootécnica eliminada.');
     }
 
     /**
