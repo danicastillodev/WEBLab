@@ -145,7 +145,7 @@ class DiagnosticosController extends Controller
         $this->autorizarAnalisis($user, $muestra);
 
         $muestra->load([
-            'historiaClinica:id,numero_caso,fecha_recepcion,fecha_muestra,especie_id',
+            'historiaClinica:id,numero_caso,fecha_recepcion,fecha_muestra,especie_id,notas_adicionales',
             'historiaClinica.especie:id,nombre',
             'servicio:id,siglas,descripcion,area_id',
             'servicio.area:id,perfil_diagnostico',
@@ -153,6 +153,7 @@ class DiagnosticosController extends Controller
             'tiposMuestra:id,nombre',
             'diagnostico.muestras',
             'diagnostico.creadoPor:id,name',
+            'diagnostico.cancelacionesEmision.usuario:id,name',
             'origen:id,servicio_id',
             'origen.servicio:id,siglas,descripcion',
         ]);
@@ -186,6 +187,7 @@ class DiagnosticosController extends Controller
                 'guardar' => $this->puedeGuardar($user, $diagnostico),
                 'emitir' => $this->puedeEmitir($user, $diagnostico),
                 'cancelar' => $this->puedeCancelar($user, $diagnostico),
+                'cancelarEmision' => $this->puedeCancelarEmision($user, $diagnostico),
                 'archivos' => $this->puedeModificarArchivos($user, $diagnostico),
             ],
         ]);
@@ -269,6 +271,36 @@ class DiagnosticosController extends Controller
         });
 
         return redirect()->route('diagnosticos.index')->with('success', 'Análisis cancelado.');
+    }
+
+    /**
+     * Sólo un administrador: el diagnóstico emitido vuelve a estar en proceso
+     * para corregirlo y emitirlo otra vez. Mientras tanto el QR de la hoja ya
+     * impresa no lo valida, y la historia deja de estar concluida.
+     */
+    public function cancelarEmision(Request $request, Muestra $muestra): RedirectResponse
+    {
+        $user = $request->user();
+        $this->autorizarAnalisis($user, $muestra);
+
+        $diagnostico = $muestra->diagnostico;
+        abort_unless($this->puedeCancelarEmision($user, $diagnostico), 403);
+
+        DB::transaction(function () use ($muestra, $diagnostico, $user) {
+            $diagnostico->cancelacionesEmision()->create([
+                'user_id' => $user->id,
+                'fecha_emision' => $diagnostico->fecha_emision,
+            ]);
+
+            $diagnostico->update([
+                'estado' => Diagnostico::ESTADO_EN_PROCESO,
+                'fecha_emision' => null,
+            ]);
+
+            $muestra->historiaClinica->actualizarEstadoPorDiagnosticos();
+        });
+
+        return redirect()->route('diagnosticos.edit', $muestra)->with('success', 'Emisión cancelada; el diagnóstico quedó en proceso.');
     }
 
     /**
@@ -652,11 +684,16 @@ class DiagnosticosController extends Controller
         return self::areasDe($user)->pluck('id');
     }
 
+    /**
+     * En proceso, quien lo capturó con "agregar" lo sigue guardando las veces
+     * que haga falta hasta emitirlo; el de otro usuario requiere "modificar".
+     */
     private function puedeGuardar(User $user, ?Diagnostico $diagnostico): bool
     {
         return match ($diagnostico?->estado) {
             null => $user->tienePermisoGranular('diagnosticos.agregar'),
-            Diagnostico::ESTADO_EN_PROCESO => $user->tienePermisoGranular('diagnosticos.modificar'),
+            Diagnostico::ESTADO_EN_PROCESO => $user->tienePermisoGranular('diagnosticos.modificar')
+                || ($diagnostico->created_by === $user->id && $user->tienePermisoGranular('diagnosticos.agregar')),
             Diagnostico::ESTADO_EMITIDO => $user->tienePermisoGranular('diagnosticos.modificar_emitidos'),
             default => false,
         };
@@ -680,6 +717,11 @@ class DiagnosticosController extends Controller
         return in_array($diagnostico?->estado, [Diagnostico::ESTADO_EN_PROCESO, Diagnostico::ESTADO_EMITIDO], true)
             && collect(['diagnosticos.agregar', 'diagnosticos.modificar', 'diagnosticos.emitir', 'diagnosticos.modificar_emitidos'])
                 ->contains(fn ($clave) => $user->tienePermisoGranular($clave));
+    }
+
+    private function puedeCancelarEmision(User $user, ?Diagnostico $diagnostico): bool
+    {
+        return $user->es_admin && $diagnostico?->estado === Diagnostico::ESTADO_EMITIDO;
     }
 
     private function puedeCancelar(User $user, ?Diagnostico $diagnostico): bool

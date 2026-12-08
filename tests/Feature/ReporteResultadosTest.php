@@ -211,12 +211,15 @@ class ReporteResultadosTest extends TestCase
     }
 
     /** Usuario que ve historias clínicas, con o sin el permiso de imprimir. */
-    private function usuarioDeHistorias(bool $puedeImprimir): User
+    private function usuarioDeHistorias(bool $puedeImprimir, bool $puedeReimprimir = false): User
     {
         $user = User::factory()->create(['es_admin' => false]);
         $user->permissions()->create(['modulo' => 'historias-clinicas', 'ver' => true]);
         if ($puedeImprimir) {
             $user->permisosGranulares()->create(['clave' => ReporteResultadosController::PERMISO_IMPRIMIR]);
+        }
+        if ($puedeReimprimir) {
+            $user->permisosGranulares()->create(['clave' => ReporteResultadosController::PERMISO_REIMPRIMIR]);
         }
 
         return $user;
@@ -269,5 +272,50 @@ class ReporteResultadosTest extends TestCase
         $this->actingAs($this->admin)
             ->get(route('historias-clinicas.ticket', $this->historia))
             ->assertInertia(fn ($page) => $page->where('puedeImprimir', true));
+    }
+
+    public function test_reimprimir_requiere_su_propio_permiso(): void
+    {
+        $emitido = $this->analisis('BRT', Diagnostico::ESTADO_EMITIDO);
+        $soloImprime = $this->usuarioDeHistorias(puedeImprimir: true);
+
+        $this->actingAs($soloImprime)
+            ->postJson(route('historias-clinicas.imprimir-resultado', [$this->historia, $emitido]))
+            ->assertOk()
+            ->assertJsonPath('impresiones', 1);
+
+        // Ya impreso: volver a imprimirlo es una reimpresión.
+        $this->actingAs($soloImprime)
+            ->postJson(route('historias-clinicas.imprimir-resultado', [$this->historia, $emitido]))
+            ->assertForbidden();
+        $this->assertSame(1, $emitido->diagnostico->fresh()->impresiones);
+
+        $this->actingAs($this->usuarioDeHistorias(puedeImprimir: false, puedeReimprimir: true))
+            ->postJson(route('historias-clinicas.imprimir-resultado', [$this->historia, $emitido]))
+            ->assertOk()
+            ->assertJsonPath('impresiones', 2);
+    }
+
+    public function test_sin_permiso_de_reimprimir_no_se_hace_la_primera_impresion_con_el(): void
+    {
+        $emitido = $this->analisis('BRT', Diagnostico::ESTADO_EMITIDO);
+
+        $this->actingAs($this->usuarioDeHistorias(puedeImprimir: false, puedeReimprimir: true))
+            ->postJson(route('historias-clinicas.imprimir-resultado', [$this->historia, $emitido]))
+            ->assertForbidden();
+        $this->assertSame(0, $emitido->diagnostico->fresh()->impresiones);
+    }
+
+    public function test_la_vista_previa_indica_si_puede_reimprimir(): void
+    {
+        $emitido = $this->analisis('BRT', Diagnostico::ESTADO_EMITIDO);
+
+        $this->actingAs($this->usuarioDeHistorias(puedeImprimir: true))
+            ->get(route('historias-clinicas.vista-previa-resultado', [$this->historia, $emitido]))
+            ->assertInertia(fn ($page) => $page->where('puedeImprimir', true)->where('puedeReimprimir', false));
+
+        $this->actingAs($this->admin)
+            ->get(route('historias-clinicas.vista-previa-resultado', [$this->historia, $emitido]))
+            ->assertInertia(fn ($page) => $page->where('puedeReimprimir', true));
     }
 }

@@ -161,6 +161,7 @@ Route::middleware('auth')->group(function () {
             Route::get('analisis/{muestra}', 'edit')->whereNumber('muestra')->name('edit');
             Route::put('analisis/{muestra}', 'guardar')->whereNumber('muestra')->name('guardar');
             Route::patch('analisis/{muestra}/cancelar', 'cancelar')->whereNumber('muestra')->name('cancelar');
+            Route::patch('analisis/{muestra}/cancelar-emision', 'cancelarEmision')->whereNumber('muestra')->name('cancelar-emision');
             Route::get('analisis/{muestra}/archivos/{archivo}', 'archivo')->whereNumber('muestra')->name('archivo');
             Route::post('analisis/{muestra}/archivos', 'guardarArchivos')->whereNumber('muestra')->name('archivos');
             Route::delete('analisis/{muestra}/complementarios/{complementario}', 'quitarComplementario')

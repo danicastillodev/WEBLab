@@ -52,6 +52,7 @@ return [
                 // Imprimir la hoja de resultados y el ticket. Sin este permiso
                 // sólo se llega a la vista previa.
                 'historias-clinicas.imprimir_resultado' => 'Imprimir resultados y ticket',
+                // Volver a imprimir la hoja de un análisis ya impreso.
                 'historias-clinicas.reimprimir_resultado' => 'Reimprimir resultados',
             ],
         ],

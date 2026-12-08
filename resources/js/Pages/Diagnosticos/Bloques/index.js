@@ -2,7 +2,6 @@ import AislamientoBacteriano from './AislamientoBacteriano';
 import AislamientoViral from './AislamientoViral';
 import Antibiograma from './Antibiograma';
 import BetaAgonistas from './BetaAgonistas';
-import CultivoMicobacterias from './CultivoMicobacterias';
 import Eliminacion from './Eliminacion';
 import GeneradorBrucella from './GeneradorBrucella';
 import GeneradorMuestras from './GeneradorMuestras';
@@ -31,7 +30,6 @@ export const BLOQUES = {
     aislamiento_viral: { componente: AislamientoViral, ubicacion: 'despues_de_las_muestras' },
     titulos_hi: { componente: TitulosHi, ubicacion: 'despues_de_las_muestras' },
     beta_agonistas: { componente: BetaAgonistas, ubicacion: 'despues_de_las_muestras' },
-    cultivo_micobacterias: { componente: CultivoMicobacterias, ubicacion: 'despues_de_las_muestras' },
     eliminacion: { componente: Eliminacion, ubicacion: 'despues_de_las_muestras' },
     generador_brucella: { componente: GeneradorBrucella, ubicacion: 'antes_del_resultado' },
     generador_muestras: { componente: GeneradorMuestras, ubicacion: 'antes_del_resultado' },

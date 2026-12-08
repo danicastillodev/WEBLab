@@ -26,6 +26,9 @@ class ReporteResultadosController extends Controller
      */
     public const PERMISO_IMPRIMIR = 'historias-clinicas.imprimir_resultado';
 
+    /** Volver a imprimir la hoja de un análisis que ya se imprimió es otro permiso. */
+    public const PERMISO_REIMPRIMIR = 'historias-clinicas.reimprimir_resultado';
+
     /** Pantalla con los análisis de la historia para elegir cuál imprimir. */
     public function index(HistoriaClinica $historiaClinica): Response
     {
@@ -65,9 +68,10 @@ class ReporteResultadosController extends Controller
             'servicio.metodo:id,nombre',
             'servicio.normas:id,nombre,descripcion',
             'servicio.analista:id,nombre',
+            'servicio.area:id,analista_responsable_id',
+            'servicio.area.analistaResponsable:id,nombre',
             'tiposMuestra:id,nombre',
             'diagnostico.muestras',
-            'diagnostico.emisor:id,name',
         ]);
 
         $historiaClinica->load([
@@ -110,6 +114,7 @@ class ReporteResultadosController extends Controller
             'usuario' => $request->user()->username ?? $request->user()->name,
             'fechaImpresion' => now()->format('d/m/Y H:i'),
             'puedeImprimir' => $request->user()->tienePermisoGranular(self::PERMISO_IMPRIMIR),
+            'puedeReimprimir' => $request->user()->tienePermisoGranular(self::PERMISO_REIMPRIMIR),
         ]);
     }
 
@@ -120,9 +125,16 @@ class ReporteResultadosController extends Controller
      */
     public function imprimir(Request $request, HistoriaClinica $historiaClinica, Muestra $muestra): JsonResponse
     {
-        abort_unless($request->user()->tienePermisoGranular(self::PERMISO_IMPRIMIR), 403, 'No tiene permiso para imprimir.');
-
         $this->asegurarEmitido($historiaClinica, $muestra);
+
+        // La primera impresión pide el permiso de imprimir; las siguientes, el
+        // de reimprimir.
+        $reimpresion = $muestra->diagnostico->impresiones > 0;
+        abort_unless(
+            $request->user()->tienePermisoGranular($reimpresion ? self::PERMISO_REIMPRIMIR : self::PERMISO_IMPRIMIR),
+            403,
+            $reimpresion ? 'No tiene permiso para reimprimir.' : 'No tiene permiso para imprimir.',
+        );
 
         DB::transaction(function () use ($historiaClinica, $muestra) {
             $muestra->diagnostico->increment('impresiones');

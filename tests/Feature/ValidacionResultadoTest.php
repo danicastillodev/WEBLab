@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Diagnosticos\PerfilDiagnostico;
+use App\Models\Analista;
 use App\Models\Area;
 use App\Models\DatosGeneral;
 use App\Models\Diagnostico;
@@ -104,10 +105,13 @@ class ValidacionResultadoTest extends TestCase
         $otroPcr = $this->analisis(PerfilDiagnostico::Pcr, descripcion: 'INFLUENZA PORCINA PCR');
         $hi = $this->analisis(PerfilDiagnostico::Virologia, descripcion: 'H5N2 INFLUENZA AVIAR/HI ACUERDO DOF 21/06/2011');
 
+        $analista = Analista::create(['nombre' => 'Dr. Mendoza']);
+        $pcr->servicio->area->update(['analista_responsable_id' => $analista->id]);
+
         $this->imprimir($pcr)->assertInertia(fn ($page) => $page
             ->where('muestra.url_validacion', fn ($url) => str_starts_with($url, config('services.validacion.url').'?folio='))
             ->where('muestra.es_influenza_aviar_pcr', true)
-            ->where('muestra.diagnostico.emisor.name', 'Dra. Ramírez'));
+            ->where('muestra.servicio.area.analista_responsable.nombre', 'Dr. Mendoza'));
 
         foreach ([$otroPcr, $hi] as $otro) {
             $this->imprimir($otro)->assertInertia(fn ($page) => $page

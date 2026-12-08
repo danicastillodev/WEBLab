@@ -6,10 +6,11 @@ import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
 import { Head, Link, useForm } from '@inertiajs/react';
 
-export default function Edit({ area, perfiles }) {
+export default function Edit({ area, perfiles, analistas }) {
     const { data, setData, patch, processing, errors } = useForm({
         nombre: area.nombre,
         perfil_diagnostico: area.perfil_diagnostico,
+        analista_responsable_id: area.analista_responsable_id ?? '',
     });
 
     function submit(e) {
@@ -58,6 +59,23 @@ export default function Edit({ area, perfiles }) {
                                     Agrega a la captura de diagnóstico las particularidades del área.
                                 </p>
                                 <InputError message={errors.perfil_diagnostico} className="mt-2" />
+                            </div>
+
+                            <div>
+                                <InputLabel htmlFor="analista_responsable_id" value="Analista responsable" />
+                                <select
+                                    id="analista_responsable_id"
+                                    value={data.analista_responsable_id}
+                                    onChange={(e) => setData('analista_responsable_id', e.target.value)}
+                                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand focus:ring-brand"
+                                >
+                                    <option value="">Sin asignar</option>
+                                    {analistas.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
+                                </select>
+                                <p className="mt-1 text-xs text-gray-500">
+                                    Firma los resultados emitidos en esta área, salvo el PCR de influenza aviar.
+                                </p>
+                                <InputError message={errors.analista_responsable_id} className="mt-2" />
                             </div>
 
                             <div className="flex items-center gap-4">

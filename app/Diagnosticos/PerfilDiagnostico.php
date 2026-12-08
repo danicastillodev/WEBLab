@@ -6,7 +6,6 @@ use App\Diagnosticos\Bloques\AislamientoBacteriano;
 use App\Diagnosticos\Bloques\AislamientoViral;
 use App\Diagnosticos\Bloques\Antibiograma;
 use App\Diagnosticos\Bloques\BetaAgonistas;
-use App\Diagnosticos\Bloques\CultivoMicobacterias;
 use App\Diagnosticos\Bloques\Eliminacion;
 use App\Diagnosticos\Bloques\GeneradorBrucella;
 use App\Diagnosticos\Bloques\GeneradorMuestras;
@@ -60,7 +59,7 @@ enum PerfilDiagnostico: string
             self::Bacteriologia => [AislamientoBacteriano::class, Antibiograma::class, Observaciones::class, InformacionAdicional::class],
             self::Virologia => [AislamientoViral::class, TitulosHi::class, Observaciones::class],
             self::Toxicologia => [BetaAgonistas::class, Observaciones::class],
-            self::Tuberculosis => [CultivoMicobacterias::class, Observaciones::class, InformacionAdicional::class],
+            self::Tuberculosis => [Observaciones::class],
             self::Recepcion => [Eliminacion::class, Observaciones::class],
         };
 
