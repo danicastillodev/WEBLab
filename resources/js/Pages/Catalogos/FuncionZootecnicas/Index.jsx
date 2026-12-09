@@ -1,4 +1,5 @@
 import AccionesFila from '@/Components/Catalogo/AccionesFila';
+import BotonImprimirLista from '@/Components/Catalogo/BotonImprimirLista';
 import { filaVer, usePermisos } from '@/Components/Catalogo/catalogo';
 import MensajesFlash from '@/Components/Catalogo/MensajesFlash';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -23,12 +24,15 @@ export default function Index({ funciones, buscar }) {
             header={
                 <div className="flex items-center justify-between">
                     <h2 className="text-xl font-semibold leading-tight text-gray-800">Funciones Zootécnicas</h2>
-                    <Link
-                        href={route('funcion-zootecnicas.create')}
-                        className="rounded-md bg-brand px-4 py-2 text-sm text-white hover:bg-brand-hover"
-                    >
-                        Nueva función
-                    </Link>
+                    <div className="flex items-center gap-2">
+                        <BotonImprimirLista modulo="funcion-zootecnicas" />
+                        <Link
+                            href={route('funcion-zootecnicas.create')}
+                            className="rounded-md bg-brand px-4 py-2 text-sm text-white hover:bg-brand-hover"
+                        >
+                            Nueva función
+                        </Link>
+                    </div>
                 </div>
             }
         >

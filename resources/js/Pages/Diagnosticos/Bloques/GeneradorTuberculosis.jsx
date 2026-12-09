@@ -14,7 +14,7 @@ function lineaMuestras(desglose) {
 export const PLANTILLAS = [
     {
         valor: 'todas_negativas',
-        etiqueta: 'Todas las muestras negativas',
+        etiqueta: 'No se observó aislamiento',
         html: (desglose) => [
             lineaMuestras(desglose),
             'No se observó aislamiento',

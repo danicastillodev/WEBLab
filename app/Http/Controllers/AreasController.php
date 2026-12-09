@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Diagnosticos\PerfilDiagnostico;
+use App\Http\Controllers\Concerns\BuscaEnCatalogo;
 use App\Http\Controllers\Concerns\EliminaSinAsociaciones;
-use App\Models\Analista;
+use App\Http\Controllers\Concerns\ImprimeCatalogo;
 use App\Models\Area;
 use App\Models\Servicio;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -16,25 +18,59 @@ use Inertia\Response;
 
 class AreasController extends Controller
 {
-    use EliminaSinAsociaciones;
+    use BuscaEnCatalogo, EliminaSinAsociaciones, ImprimeCatalogo;
 
     public function index(): Response
     {
         return Inertia::render('Catalogos/Areas/Index', [
             // Los miembros viajan sólo para poder buscar un área por el
             // nombre de alguno de sus usuarios.
-            'areas' => $this->conBloqueos(Area::with('users:id,name')
-                ->withCount('users')
-                ->orderBy('nombre')
-                ->get()),
+            'areas' => $this->conBloqueos($this->listado([])->get()),
         ]);
+    }
+
+    /**
+     * La lista entera, sin paginar, con los filtros que tenga el listado.
+     */
+    public function imprimir(Request $request): Response
+    {
+        $filtros = $this->filtros($request);
+
+        return $this->hojaDeCatalogo(
+            $request,
+            'areas',
+            'Áreas',
+            $this->listado($filtros),
+            [
+                'Nombre' => fn (Area $r) => $r->nombre,
+                'Usuarios' => fn (Area $r) => $r->users->pluck('name')->implode(', '),
+            ],
+            [
+                'Búsqueda' => $filtros['buscar'] ?? null,
+            ],
+        );
+    }
+
+    private function filtros(Request $request): array
+    {
+        return $request->only(['buscar']);
+    }
+
+    /**
+     * Consulta que comparten el listado y su hoja de impresión.
+     */
+    private function listado(array $filtros): Builder
+    {
+        return $this->aplicarBusqueda(Area::with('users:id,name'), $filtros['buscar'] ?? null, ['nombre', 'users.name'])
+            ->withCount('users')
+            ->orderBy('nombre');
     }
 
     public function create(): Response
     {
         return Inertia::render('Catalogos/Areas/Create', [
             'perfiles' => PerfilDiagnostico::opciones(),
-            'analistas' => Analista::orderBy('nombre')->get(['id', 'nombre']),
+            'usuarios' => User::orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -43,7 +79,7 @@ class AreasController extends Controller
         $datos = $request->validate([
             'nombre' => ['required', 'string', 'max:255', 'unique:areas'],
             'perfil_diagnostico' => ['required', Rule::enum(PerfilDiagnostico::class)],
-            'analista_responsable_id' => ['nullable', 'integer', 'exists:analistas,id'],
+            'analista_responsable_id' => ['nullable', 'integer', 'exists:users,id'],
         ]);
 
         Area::create($datos);
@@ -56,7 +92,7 @@ class AreasController extends Controller
         return Inertia::render('Catalogos/Areas/Show', [
             'area' => $area->load([
                 'users' => fn ($q) => $q->orderBy('name')->select('users.id', 'users.name'),
-                'analistaResponsable:id,nombre',
+                'analistaResponsable:id,name,titulo',
             ]),
             // Catálogo completo del que se eligen los usuarios a agregar.
             'usuarios' => User::orderBy('name')->get(['id', 'name']),
@@ -71,7 +107,7 @@ class AreasController extends Controller
         return Inertia::render('Catalogos/Areas/Edit', [
             'area' => $area,
             'perfiles' => PerfilDiagnostico::opciones(),
-            'analistas' => Analista::orderBy('nombre')->get(['id', 'nombre']),
+            'usuarios' => User::orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -80,7 +116,7 @@ class AreasController extends Controller
         $datos = $request->validate([
             'nombre' => ['required', 'string', 'max:255', 'unique:areas,nombre,'.$area->id],
             'perfil_diagnostico' => ['required', Rule::enum(PerfilDiagnostico::class)],
-            'analista_responsable_id' => ['nullable', 'integer', 'exists:analistas,id'],
+            'analista_responsable_id' => ['nullable', 'integer', 'exists:users,id'],
         ]);
 
         $area->update($datos);

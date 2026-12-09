@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\BuscaEnCatalogo;
 use App\Http\Controllers\Concerns\EliminaSinAsociaciones;
+use App\Http\Controllers\Concerns\ImprimeCatalogo;
 use App\Models\Estado;
 use App\Models\Municipio;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -14,21 +16,53 @@ use Inertia\Response;
 
 class MunicipiosController extends Controller
 {
-    use BuscaEnCatalogo, EliminaSinAsociaciones;
+    use BuscaEnCatalogo, EliminaSinAsociaciones, ImprimeCatalogo;
 
     public function index(Request $request): Response
     {
-        $filtros = $request->only(['buscar']);
-
-        $municipios = $this->aplicarBusqueda(Municipio::with('estado'), $filtros['buscar'] ?? null, ['nombre', 'estado.nombre'])
-            ->orderBy('nombre')
-            ->paginate(20)
-            ->withQueryString();
+        $filtros = $this->filtros($request);
+        $municipios = $this->listado($filtros)->paginate(20)->withQueryString();
 
         return Inertia::render('Catalogos/Municipios/Index', [
             'municipios' => $this->conBloqueos($municipios),
             'filtros' => $filtros,
         ]);
+    }
+
+    /**
+     * La lista entera, sin paginar, con los filtros que tenga el listado.
+     */
+    public function imprimir(Request $request): Response
+    {
+        $filtros = $this->filtros($request);
+
+        return $this->hojaDeCatalogo(
+            $request,
+            'municipios',
+            'Municipios',
+            $this->listado($filtros),
+            [
+                'Municipio' => fn (Municipio $r) => $r->nombre,
+                'Estado' => fn (Municipio $r) => $r->estado?->nombre,
+            ],
+            [
+                'Búsqueda' => $filtros['buscar'] ?? null,
+            ],
+        );
+    }
+
+    private function filtros(Request $request): array
+    {
+        return $request->only(['buscar']);
+    }
+
+    /**
+     * Consulta que comparten el listado y su hoja de impresión.
+     */
+    private function listado(array $filtros): Builder
+    {
+        return $this->aplicarBusqueda(Municipio::with('estado'), $filtros['buscar'] ?? null, ['nombre', 'estado.nombre'])
+            ->orderBy('nombre');
     }
 
     public function create(): Response

@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\BuscaEnCatalogo;
 use App\Http\Controllers\Concerns\EliminaSinAsociaciones;
+use App\Http\Controllers\Concerns\ImprimeCatalogo;
 use App\Models\TipoMuestra;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -18,21 +20,52 @@ use Inertia\Response;
  */
 class TiposMuestraController extends Controller
 {
-    use BuscaEnCatalogo, EliminaSinAsociaciones;
+    use BuscaEnCatalogo, EliminaSinAsociaciones, ImprimeCatalogo;
 
     public function index(Request $request): Response
     {
-        $filtros = $request->only(['buscar']);
-
-        $tiposMuestra = $this->aplicarBusqueda(TipoMuestra::general(), $filtros['buscar'] ?? null, ['nombre'])
-            ->orderBy('nombre')
-            ->paginate(15)
-            ->withQueryString();
+        $filtros = $this->filtros($request);
+        $tiposMuestra = $this->listado($filtros)->paginate(15)->withQueryString();
 
         return Inertia::render('Catalogos/TiposMuestra/Index', [
             'tiposMuestra' => $this->conBloqueos($tiposMuestra),
             'filtros' => $filtros,
         ]);
+    }
+
+    /**
+     * La lista entera, sin paginar, con los filtros que tenga el listado.
+     */
+    public function imprimir(Request $request): Response
+    {
+        $filtros = $this->filtros($request);
+
+        return $this->hojaDeCatalogo(
+            $request,
+            'tipos-muestra',
+            'Tipos de muestra',
+            $this->listado($filtros),
+            [
+                'Nombre' => fn (TipoMuestra $r) => $r->nombre,
+            ],
+            [
+                'Búsqueda' => $filtros['buscar'] ?? null,
+            ],
+        );
+    }
+
+    private function filtros(Request $request): array
+    {
+        return $request->only(['buscar']);
+    }
+
+    /**
+     * Consulta que comparten el listado y su hoja de impresión.
+     */
+    private function listado(array $filtros): Builder
+    {
+        return $this->aplicarBusqueda(TipoMuestra::general(), $filtros['buscar'] ?? null, ['nombre'])
+            ->orderBy('nombre');
     }
 
     public function create(): Response

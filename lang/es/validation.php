@@ -165,6 +165,7 @@ return [
     'attributes' => [
         // Usuarios
         'name' => 'nombre',
+        'titulo' => 'título',
         'username' => 'usuario',
         'email' => 'correo electrónico',
         'password' => 'contraseña',

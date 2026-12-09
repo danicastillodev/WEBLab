@@ -33,7 +33,7 @@ class Area extends Model
     /** Quien firma como analista los resultados emitidos en esta área. */
     public function analistaResponsable(): BelongsTo
     {
-        return $this->belongsTo(Analista::class);
+        return $this->belongsTo(User::class);
     }
 
     protected function asociaciones(): array

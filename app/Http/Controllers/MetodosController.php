@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\BuscaEnCatalogo;
 use App\Http\Controllers\Concerns\EliminaSinAsociaciones;
+use App\Http\Controllers\Concerns\ImprimeCatalogo;
 use App\Models\Metodo;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -12,21 +14,52 @@ use Inertia\Response;
 
 class MetodosController extends Controller
 {
-    use BuscaEnCatalogo, EliminaSinAsociaciones;
+    use BuscaEnCatalogo, EliminaSinAsociaciones, ImprimeCatalogo;
 
     public function index(Request $request): Response
     {
-        $filtros = $request->only(['buscar']);
-
-        $metodos = $this->aplicarBusqueda(Metodo::query(), $filtros['buscar'] ?? null, ['nombre'])
-            ->orderBy('nombre')
-            ->paginate(15)
-            ->withQueryString();
+        $filtros = $this->filtros($request);
+        $metodos = $this->listado($filtros)->paginate(15)->withQueryString();
 
         return Inertia::render('Catalogos/Metodos/Index', [
             'metodos' => $this->conBloqueos($metodos),
             'filtros' => $filtros,
         ]);
+    }
+
+    /**
+     * La lista entera, sin paginar, con los filtros que tenga el listado.
+     */
+    public function imprimir(Request $request): Response
+    {
+        $filtros = $this->filtros($request);
+
+        return $this->hojaDeCatalogo(
+            $request,
+            'metodos',
+            'Métodos',
+            $this->listado($filtros),
+            [
+                'Nombre' => fn (Metodo $r) => $r->nombre,
+            ],
+            [
+                'Búsqueda' => $filtros['buscar'] ?? null,
+            ],
+        );
+    }
+
+    private function filtros(Request $request): array
+    {
+        return $request->only(['buscar']);
+    }
+
+    /**
+     * Consulta que comparten el listado y su hoja de impresión.
+     */
+    private function listado(array $filtros): Builder
+    {
+        return $this->aplicarBusqueda(Metodo::query(), $filtros['buscar'] ?? null, ['nombre'])
+            ->orderBy('nombre');
     }
 
     public function create(): Response

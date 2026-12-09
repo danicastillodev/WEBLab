@@ -39,6 +39,7 @@ return array(
     'App\\Http\\Controllers\\ClientesController' => $baseDir . '/app/Http/Controllers/ClientesController.php',
     'App\\Http\\Controllers\\Concerns\\BuscaEnCatalogo' => $baseDir . '/app/Http/Controllers/Concerns/BuscaEnCatalogo.php',
     'App\\Http\\Controllers\\Concerns\\EliminaSinAsociaciones' => $baseDir . '/app/Http/Controllers/Concerns/EliminaSinAsociaciones.php',
+    'App\\Http\\Controllers\\Concerns\\ImprimeCatalogo' => $baseDir . '/app/Http/Controllers/Concerns/ImprimeCatalogo.php',
     'App\\Http\\Controllers\\Controller' => $baseDir . '/app/Http/Controllers/Controller.php',
     'App\\Http\\Controllers\\CuestionarioController' => $baseDir . '/app/Http/Controllers/CuestionarioController.php',
     'App\\Http\\Controllers\\DatosGeneralesController' => $baseDir . '/app/Http/Controllers/DatosGeneralesController.php',

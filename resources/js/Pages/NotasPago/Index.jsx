@@ -14,7 +14,7 @@ export default function Index({ notas, filtros, puede: permisos }) {
     const [modalFolio, setModalFolio] = useState(flash?.nota_pago_folio ?? null);
     const notaPagoId = flash?.nota_pago_id ?? null;
 
-    /* ── Cancelar (conserva la nota y su folio, con motivo) ── */
+    /* ── Cancelar (conserva la nota y su folio, con justificación) ── */
     const [notaACancelar, setNotaACancelar] = useState(null);
     const [motivo, setMotivo] = useState('');
     const [errorMotivo, setErrorMotivo] = useState('');
@@ -35,11 +35,6 @@ export default function Index({ notas, filtros, puede: permisos }) {
             onSuccess: () => setNotaACancelar(null),
             onError: (errs) => setErrorMotivo(errs.motivo_cancelacion ?? 'No se pudo cancelar la nota de pago.'),
         });
-    }
-
-    function eliminar(nota) {
-        if (!window.confirm(`¿Eliminar definitivamente la nota de pago folio ${nota.folio}? Esta acción no se puede deshacer.`)) return;
-        router.delete(route('notas-pago.destroy', nota.id), { preserveScroll: true });
     }
 
     const [form, setForm] = useState({
@@ -205,7 +200,7 @@ export default function Index({ notas, filtros, puede: permisos }) {
                                             {nota.cancelada ? (
                                                 <span
                                                     className="cursor-help rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700"
-                                                    title={`Motivo: ${nota.motivo_cancelacion}`}
+                                                    title={`Justificación: ${nota.motivo_cancelacion ?? 'sin especificar'}`}
                                                 >
                                                     Cancelada
                                                 </span>
@@ -235,18 +230,6 @@ export default function Index({ notas, filtros, puede: permisos }) {
                                                     >
                                                         <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                                                             <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 0 0 5.636 5.636m12.728 12.728A9 9 0 0 1 5.636 5.636m12.728 12.728L5.636 5.636" />
-                                                        </svg>
-                                                    </button>
-                                                )}
-                                                {permisos.eliminar && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => eliminar(nota)}
-                                                        className="inline-flex items-center text-red-600 hover:text-red-800"
-                                                        title="Eliminar nota de pago"
-                                                    >
-                                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                                                            <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
                                                         </svg>
                                                     </button>
                                                 )}
@@ -288,11 +271,11 @@ export default function Index({ notas, filtros, puede: permisos }) {
                     <form onSubmit={confirmarCancelar} className="mx-4 w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
                         <h3 className="text-lg font-semibold text-gray-900">Cancelar nota de pago folio {notaACancelar.folio}</h3>
                         <p className="mt-2 text-sm text-gray-600">
-                            La nota se conserva en el listado como cancelada, con su folio. Sus historias clínicas
+                            La nota se conserva en el listado como cancelada, con su folio y su justificación. Sus historias clínicas
                             quedarán disponibles para facturarse en otra nota de pago.
                         </p>
                         <label className="mt-4 block text-sm font-medium text-gray-700" htmlFor="motivo_cancelacion">
-                            Motivo de la cancelación <span className="text-red-500">*</span>
+                            Justificación de la cancelación <span className="text-red-500">*</span>
                         </label>
                         <textarea
                             id="motivo_cancelacion"

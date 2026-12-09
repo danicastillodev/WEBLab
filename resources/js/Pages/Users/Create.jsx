@@ -6,6 +6,7 @@ import UserForm from './_form';
 export default function Create({ areas, modulos, secciones, acciones, dias, gruposPermisos, roles }) {
     const { data, setData, post, processing, errors } = useForm({
         name: '',
+        titulo: '',
         username: '',
         email: '',
         area_ids: [],

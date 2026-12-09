@@ -89,6 +89,31 @@ class UsuariosTest extends TestCase
         $this->assertSame([], $encontrados('mora bacterio'));
     }
 
+    public function test_el_titulo_se_guarda_se_precarga_y_es_opcional(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)
+            ->post(route('users.store'), $this->datos(['titulo' => 'MVZ']))
+            ->assertRedirect(route('users.index'));
+
+        $user = User::where('username', 'lmendez')->firstOrFail();
+        $this->assertSame('MVZ', $user->titulo);
+
+        $this->actingAs($admin)
+            ->get(route('users.edit', $user))
+            ->assertInertia(fn ($page) => $page->where('user.titulo', 'MVZ'));
+
+        $this->actingAs($admin)
+            ->patch(route('users.update', $user), $this->datos(['titulo' => '']))
+            ->assertRedirect(route('users.index'));
+        $this->assertNull($user->refresh()->titulo);
+
+        $this->actingAs($admin)
+            ->patch(route('users.update', $user), $this->datos(['titulo' => str_repeat('a', 51)]))
+            ->assertSessionHasErrors('titulo');
+    }
+
     public function test_el_formulario_de_alta_ofrece_la_matriz_de_permisos(): void
     {
         $this->actingAs($this->admin())

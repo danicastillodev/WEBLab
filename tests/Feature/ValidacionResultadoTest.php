@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Diagnosticos\PerfilDiagnostico;
-use App\Models\Analista;
 use App\Models\Area;
 use App\Models\DatosGeneral;
 use App\Models\Diagnostico;
@@ -105,13 +104,13 @@ class ValidacionResultadoTest extends TestCase
         $otroPcr = $this->analisis(PerfilDiagnostico::Pcr, descripcion: 'INFLUENZA PORCINA PCR');
         $hi = $this->analisis(PerfilDiagnostico::Virologia, descripcion: 'H5N2 INFLUENZA AVIAR/HI ACUERDO DOF 21/06/2011');
 
-        $analista = Analista::create(['nombre' => 'Dr. Mendoza']);
+        $analista = User::factory()->create(['name' => 'Dr. Mendoza']);
         $pcr->servicio->area->update(['analista_responsable_id' => $analista->id]);
 
         $this->imprimir($pcr)->assertInertia(fn ($page) => $page
             ->where('muestra.url_validacion', fn ($url) => str_starts_with($url, config('services.validacion.url').'?folio='))
             ->where('muestra.es_influenza_aviar_pcr', true)
-            ->where('muestra.servicio.area.analista_responsable.nombre', 'Dr. Mendoza'));
+            ->where('muestra.servicio.area.analista_responsable.name', 'Dr. Mendoza'));
 
         foreach ([$otroPcr, $hi] as $otro) {
             $this->imprimir($otro)->assertInertia(fn ($page) => $page
@@ -127,6 +126,45 @@ class ValidacionResultadoTest extends TestCase
         // Reimprimir no cambia el folio: el QR ya impreso sigue sirviendo.
         $this->imprimir($pcr);
         $this->assertSame($folio, $pcr->diagnostico->fresh()->folio_validacion);
+    }
+
+    public function test_firma_el_responsable_del_area_o_quien_emitio_con_su_titulo(): void
+    {
+        $muestra = $this->analisis(PerfilDiagnostico::Serologia, descripcion: 'BRUCELLA');
+        $firma = fn (string $nombre) => $this->imprimir($muestra)
+            ->assertInertia(fn ($page) => $page->where('firmaAnalista', $nombre));
+
+        // Sin responsable en el área firma quien emitió; el título es opcional.
+        $firma('Dra. Ramírez');
+        $this->emisor->update(['name' => 'Ana Ramírez', 'titulo' => 'MVZ']);
+        $firma('MVZ Ana Ramírez');
+
+        $analista = User::factory()->create(['name' => 'Dr. Mendoza']);
+        $muestra->servicio->area->update(['analista_responsable_id' => $analista->id]);
+        $firma('Dr. Mendoza');
+    }
+
+    public function test_sin_emisor_registrado_firma_quien_capturo_el_diagnostico(): void
+    {
+        $muestra = $this->analisis(PerfilDiagnostico::Serologia, descripcion: 'BRUCELLA');
+        $capturo = User::factory()->create(['name' => 'Luis Soto', 'titulo' => 'QFB']);
+        $muestra->diagnostico->update(['created_by' => $capturo->id]);
+
+        // Con emisor registrado, quien capturó no firma.
+        $this->imprimir($muestra)->assertInertia(fn ($page) => $page->where('firmaAnalista', 'Dra. Ramírez'));
+
+        $muestra->diagnostico->update(['emitido_por' => null]);
+        $this->imprimir($muestra)->assertInertia(fn ($page) => $page->where('firmaAnalista', 'QFB Luis Soto'));
+    }
+
+    public function test_en_el_pcr_de_influenza_aviar_firma_el_medico_responsable(): void
+    {
+        $muestra = $this->analisis(PerfilDiagnostico::Pcr);
+        $analista = User::factory()->create(['name' => 'Dr. Mendoza']);
+        $muestra->servicio->area->update(['analista_responsable_id' => $analista->id]);
+        DatosGeneral::first()->update(['medico_responsable' => 'Dra. Influenza']);
+
+        $this->imprimir($muestra)->assertInertia(fn ($page) => $page->where('firmaAnalista', 'Dra. Influenza'));
     }
 
     public function test_el_folio_muestra_los_datos_del_resultado(): void

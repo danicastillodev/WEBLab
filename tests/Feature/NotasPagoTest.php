@@ -893,24 +893,16 @@ class NotasPagoTest extends TestCase
         $this->assertSame('Crédito', $pagada->fresh()->tipo_pago);
     }
 
-    public function test_eliminar_borra_la_nota_y_libera_sus_historias_solo_para_administradores(): void
+    public function test_una_nota_de_pago_no_se_puede_eliminar_solo_cancelar(): void
     {
         [$historia] = $this->historiaConMuestra('Antibiograma');
         $nota = $this->crearNota([$historia]);
 
-        $this->actingAs($this->usuarioCon('facturacion.cancelar_factura', 'facturacion.modificar_facturas'))
-            ->delete(route('notas-pago.destroy', $nota))
-            ->assertForbidden();
-        $this->assertDatabaseHas('notas_pago', ['id' => $nota->id]);
-
         $this->actingAs($this->admin())
-            ->delete(route('notas-pago.destroy', $nota))
-            ->assertRedirect(route('notas-pago.index'));
+            ->delete("/notas-pago/{$nota->id}")
+            ->assertMethodNotAllowed();
 
-        $this->assertDatabaseMissing('notas_pago', ['id' => $nota->id]);
-        $this->assertDatabaseMissing('nota_pago_conceptos', ['nota_pago_id' => $nota->id]);
-        $this->assertDatabaseMissing('nota_pago_historia_clinica', ['nota_pago_id' => $nota->id]);
-        $this->assertFalse($historia->notasPagoVigentes()->exists());
+        $this->assertModelExists($nota);
     }
 
     public function test_una_historia_se_reparte_en_varias_notas_hasta_completar_sus_muestras(): void

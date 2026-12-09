@@ -5,6 +5,7 @@ import UserForm from './_form';
 export default function Edit({ user, areas, modulos, secciones, acciones, dias, gruposPermisos, roles }) {
     const { data, setData, patch, processing, errors } = useForm({
         name: user.name,
+        titulo: user.titulo ?? '',
         username: user.username ?? '',
         email: user.email,
         area_ids: user.area_ids ?? [],

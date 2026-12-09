@@ -1,4 +1,5 @@
 import AccionesFila from '@/Components/Catalogo/AccionesFila';
+import BotonImprimirLista from '@/Components/Catalogo/BotonImprimirLista';
 import { filaVer, usePermisos } from '@/Components/Catalogo/catalogo';
 import MensajesFlash from '@/Components/Catalogo/MensajesFlash';
 import BuscadorCatalogo from '@/Components/BuscadorCatalogo';
@@ -24,12 +25,15 @@ export default function Index({ areas }) {
             header={
                 <div className="flex items-center justify-between">
                     <h2 className="text-xl font-semibold leading-tight text-gray-800">Áreas</h2>
-                    <Link
-                        href={route('areas.create')}
-                        className="rounded-md bg-brand px-4 py-2 text-sm text-white hover:bg-brand-hover"
-                    >
-                        Nueva área
-                    </Link>
+                    <div className="flex items-center gap-2">
+                        <BotonImprimirLista modulo="areas" filtros={{ buscar: busqueda.trim() }} />
+                        <Link
+                            href={route('areas.create')}
+                            className="rounded-md bg-brand px-4 py-2 text-sm text-white hover:bg-brand-hover"
+                        >
+                            Nueva área
+                        </Link>
+                    </div>
                 </div>
             }
         >

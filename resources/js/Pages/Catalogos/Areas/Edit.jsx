@@ -6,7 +6,7 @@ import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
 import { Head, Link, useForm } from '@inertiajs/react';
 
-export default function Edit({ area, perfiles, analistas }) {
+export default function Edit({ area, perfiles, usuarios }) {
     const { data, setData, patch, processing, errors } = useForm({
         nombre: area.nombre,
         perfil_diagnostico: area.perfil_diagnostico,
@@ -70,7 +70,7 @@ export default function Edit({ area, perfiles, analistas }) {
                                     className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand focus:ring-brand"
                                 >
                                     <option value="">Sin asignar</option>
-                                    {analistas.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
+                                    {usuarios.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
                                 </select>
                                 <p className="mt-1 text-xs text-gray-500">
                                     Firma los resultados emitidos en esta área, salvo el PCR de influenza aviar.

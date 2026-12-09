@@ -1,4 +1,5 @@
 import AccionesFila from '@/Components/Catalogo/AccionesFila';
+import BotonImprimirLista from '@/Components/Catalogo/BotonImprimirLista';
 import { filaVer } from '@/Components/Catalogo/catalogo';
 import MensajesFlash from '@/Components/Catalogo/MensajesFlash';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -41,14 +42,17 @@ export default function Index({ clientes, estados, filtros, puede: permisos }) {
             header={
                 <div className="flex items-center justify-between">
                     <h2 className="text-xl font-semibold leading-tight text-gray-800">Clientes - Listado</h2>
-                    {permisos.crear && (
-                        <Link
-                            href={route('clientes.create')}
-                            className="rounded-md bg-brand px-4 py-2 text-sm text-white hover:bg-brand-hover"
-                        >
-                            Nuevo cliente
-                        </Link>
-                    )}
+                    <div className="flex items-center gap-2">
+                        <BotonImprimirLista modulo="clientes" />
+                        {permisos.crear && (
+                            <Link
+                                href={route('clientes.create')}
+                                className="rounded-md bg-brand px-4 py-2 text-sm text-white hover:bg-brand-hover"
+                            >
+                                Nuevo cliente
+                            </Link>
+                        )}
+                    </div>
                 </div>
             }
         >

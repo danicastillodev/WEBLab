@@ -15,7 +15,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 
-#[Fillable(['name', 'email', 'password', 'username', 'es_admin', 'rol_id', 'hora_inicio', 'hora_fin', 'dias_permitidos'])]
+#[Fillable(['name', 'titulo', 'email', 'password', 'username', 'es_admin', 'rol_id', 'hora_inicio', 'hora_fin', 'dias_permitidos'])]
 #[Hidden(['password', 'remember_token', 'avatar_path'])]
 class User extends Authenticatable
 {

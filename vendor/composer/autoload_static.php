@@ -524,6 +524,7 @@ class ComposerStaticInitc11f150be0732951857d8d4830647cd5
         'App\\Http\\Controllers\\ClientesController' => __DIR__ . '/../..' . '/app/Http/Controllers/ClientesController.php',
         'App\\Http\\Controllers\\Concerns\\BuscaEnCatalogo' => __DIR__ . '/../..' . '/app/Http/Controllers/Concerns/BuscaEnCatalogo.php',
         'App\\Http\\Controllers\\Concerns\\EliminaSinAsociaciones' => __DIR__ . '/../..' . '/app/Http/Controllers/Concerns/EliminaSinAsociaciones.php',
+        'App\\Http\\Controllers\\Concerns\\ImprimeCatalogo' => __DIR__ . '/../..' . '/app/Http/Controllers/Concerns/ImprimeCatalogo.php',
         'App\\Http\\Controllers\\Controller' => __DIR__ . '/../..' . '/app/Http/Controllers/Controller.php',
         'App\\Http\\Controllers\\CuestionarioController' => __DIR__ . '/../..' . '/app/Http/Controllers/CuestionarioController.php',
         'App\\Http\\Controllers\\DatosGeneralesController' => __DIR__ . '/../..' . '/app/Http/Controllers/DatosGeneralesController.php',
