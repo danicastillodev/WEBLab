@@ -69,9 +69,11 @@ class ReporteResultadosController extends Controller
             'servicio.normas:id,nombre,descripcion',
             'servicio.analista:id,nombre',
             'servicio.area:id,analista_responsable_id',
-            'servicio.area.analistaResponsable:id,nombre',
+            'servicio.area.analistaResponsable:id,name,titulo',
             'tiposMuestra:id,nombre',
             'diagnostico.muestras',
+            'diagnostico.emisor:id,name,titulo',
+            'diagnostico.creadoPor:id,name,titulo',
         ]);
 
         $historiaClinica->load([
@@ -93,13 +95,14 @@ class ReporteResultadosController extends Controller
             ->values();
 
         // Sólo el PCR de influenza aviar lleva el QR para validar el
-        // resultado (el folio se crea la primera vez que se genera la hoja) y firma
-        // el médico responsable de influenza aviar en lugar del emisor.
+        // resultado; el folio se crea la primera vez que se genera la hoja.
         $esInfluenzaAviarPcr = (bool) $muestra->servicio?->esInfluenzaAviarPcr();
         $muestra->setAttribute('es_influenza_aviar_pcr', $esInfluenzaAviarPcr);
         $muestra->setAttribute('url_validacion', $esInfluenzaAviarPcr
             ? config('services.validacion.url').'?folio='.$muestra->diagnostico->asegurarFolioValidacion()
             : null);
+
+        $datosGenerales = DatosGeneral::with(['municipio:id,nombre', 'estado:id,nombre'])->first();
 
         return Inertia::render('HistoriasClinicas/Resultados', [
             'historia' => $historiaClinica->only([
@@ -110,7 +113,8 @@ class ReporteResultadosController extends Controller
             'muestra' => $muestra,
             'numero' => $vigentes->search(fn ($m) => $m->id === $muestra->id) + 1,
             'total' => $vigentes->count(),
-            'datosGenerales' => DatosGeneral::with(['municipio:id,nombre', 'estado:id,nombre'])->first(),
+            'datosGenerales' => $datosGenerales,
+            'firmaAnalista' => $this->firmaAnalista($muestra, $datosGenerales),
             'usuario' => $request->user()->username ?? $request->user()->name,
             'fechaImpresion' => now()->format('d/m/Y H:i'),
             'puedeImprimir' => $request->user()->tienePermisoGranular(self::PERMISO_IMPRIMIR),
@@ -152,6 +156,26 @@ class ReporteResultadosController extends Controller
             'impresiones' => $muestra->diagnostico->impresiones,
             'fechaImpresion' => now()->format('d/m/Y H:i'),
         ]);
+    }
+
+    /**
+     * Nombre que firma como analista: el responsable del área del análisis o,
+     * si el área no tiene, quien emitió el resultado, con su título. En los
+     * emitidos antes de registrar al emisor firma quien capturó el diagnóstico.
+     * En el PCR de influenza aviar firma el médico responsable de datos
+     * generales.
+     */
+    private function firmaAnalista(Muestra $muestra, ?DatosGeneral $datosGenerales): ?string
+    {
+        if ($muestra->servicio?->esInfluenzaAviarPcr() && filled($datosGenerales?->medico_responsable)) {
+            return $datosGenerales->medico_responsable;
+        }
+
+        $firmante = $muestra->servicio?->area?->analistaResponsable
+            ?? $muestra->diagnostico->emisor
+            ?? $muestra->diagnostico->creadoPor;
+
+        return $firmante ? trim("{$firmante->titulo} {$firmante->name}") : null;
     }
 
     /** Sólo tienen hoja los análisis emitidos de la propia historia. */

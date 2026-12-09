@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\EliminaSinAsociaciones;
+use App\Http\Controllers\Concerns\ImprimeCatalogo;
 use App\Models\Especie;
 use App\Models\FuncionZootecnica;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,20 +16,53 @@ use Inertia\Response;
 
 class FuncionZootecnicasController extends Controller
 {
-    use EliminaSinAsociaciones;
+    use EliminaSinAsociaciones, ImprimeCatalogo;
 
     public function index(Request $request): Response
     {
-        $buscar = trim((string) $request->query('buscar', ''));
+        $filtros = $this->filtros($request);
 
         return Inertia::render('Catalogos/FuncionZootecnicas/Index', [
-            'funciones' => $this->conBloqueos(FuncionZootecnica::with(['especies' => fn ($q) => $q->orderBy('nombre')->select('especies.id', 'especies.nombre')])
-                ->when($buscar !== '', fn ($q) => $q->where('nombre', 'like', "%{$buscar}%"))
-                ->orderBy('nombre')
-                ->paginate(15)
-                ->withQueryString()),
-            'buscar' => $buscar,
+            'funciones' => $this->conBloqueos($this->listado($filtros)->paginate(15)->withQueryString()),
+            'buscar' => $filtros['buscar'],
         ]);
+    }
+
+    /**
+     * La lista entera, sin paginar, con los filtros que tenga el listado.
+     */
+    public function imprimir(Request $request): Response
+    {
+        $filtros = $this->filtros($request);
+
+        return $this->hojaDeCatalogo(
+            $request,
+            'funcion-zootecnicas',
+            'Funciones zootécnicas',
+            $this->listado($filtros),
+            [
+                'Nombre' => fn (FuncionZootecnica $r) => $r->nombre,
+                'Especies' => fn (FuncionZootecnica $r) => $r->especies->pluck('nombre')->implode(', '),
+            ],
+            [
+                'Búsqueda' => $filtros['buscar'] ?? null,
+            ],
+        );
+    }
+
+    private function filtros(Request $request): array
+    {
+        return ['buscar' => trim((string) $request->query('buscar', ''))];
+    }
+
+    /**
+     * Consulta que comparten el listado y su hoja de impresión.
+     */
+    private function listado(array $filtros): Builder
+    {
+        return FuncionZootecnica::with(['especies' => fn ($q) => $q->orderBy('nombre')->select('especies.id', 'especies.nombre')])
+            ->when($filtros['buscar'] !== '', fn ($q) => $q->where('nombre', 'like', "%{$filtros['buscar']}%"))
+            ->orderBy('nombre');
     }
 
     public function create(): Response

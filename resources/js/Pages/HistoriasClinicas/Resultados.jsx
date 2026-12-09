@@ -256,7 +256,7 @@ function Resultado({ diagnostico }) {
     );
 }
 
-function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fechaImpresion, impresiones }) {
+function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fechaImpresion, impresiones, firmaAnalista }) {
     const diagnostico = muestra.diagnostico;
     const observaciones = diagnostico.extras?.observaciones?.texto;
     const medicoMuestra = historia.medico_muestra;
@@ -281,10 +281,6 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
         : '';
 
     const laboratorio = datosGenerales;
-    // Firma como analista el responsable del área del análisis; en el PCR de
-    // influenza aviar firma el médico responsable registrado en datos generales.
-    const nombreAnalista = (muestra.es_influenza_aviar_pcr && laboratorio?.medico_responsable)
-        || servicio.area?.analista_responsable?.nombre;
     const domicilio = laboratorio
         ? [laboratorio.direccion, laboratorio.colonia, laboratorio.municipio?.nombre, laboratorio.estado?.nombre].filter(Boolean).join(', ')
         : '';
@@ -369,7 +365,7 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
 
             <div className="reporte-caja reporte-firmas">
                 <div className="reporte-firma">
-                    {nombreAnalista}
+                    {firmaAnalista}
                     <strong>Analista</strong>
                 </div>
                 <div className="reporte-firma">
@@ -420,7 +416,7 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
  * botón Imprimir registra la impresión (suma uno al número de impresión) y
  * luego abre el diálogo de impresión con la hoja ya actualizada.
  */
-export default function Resultados({ historia, muestra, numero, total, datosGenerales, usuario, fechaImpresion, puedeImprimir = false, puedeReimprimir = false }) {
+export default function Resultados({ historia, muestra, numero, total, datosGenerales, firmaAnalista, usuario, fechaImpresion, puedeImprimir = false, puedeReimprimir = false }) {
     const [impresion, setImpresion] = useState({
         impresiones: muestra.diagnostico?.impresiones ?? 0,
         fechaImpresion,
@@ -495,6 +491,7 @@ export default function Resultados({ historia, muestra, numero, total, datosGene
                     numero={numero}
                     total={total}
                     datosGenerales={datosGenerales}
+                    firmaAnalista={firmaAnalista}
                     usuario={usuario}
                     fechaImpresion={impresion.fechaImpresion}
                     impresiones={impresion.impresiones}

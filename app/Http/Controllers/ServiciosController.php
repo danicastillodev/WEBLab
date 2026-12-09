@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\EliminaSinAsociaciones;
+use App\Http\Controllers\Concerns\ImprimeCatalogo;
 use App\Models\Analista;
 use App\Models\Area;
 use App\Models\Categoria;
@@ -10,6 +11,7 @@ use App\Models\Metodo;
 use App\Models\Norma;
 use App\Models\Servicio;
 use App\Models\TipoMuestra;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -21,7 +23,7 @@ use Inertia\Response;
 
 class ServiciosController extends Controller
 {
-    use EliminaSinAsociaciones;
+    use EliminaSinAsociaciones, ImprimeCatalogo;
 
     /**
      * Catálogos que se pueden ampliar desde el formulario del análisis.
@@ -37,13 +39,65 @@ class ServiciosController extends Controller
 
     public function index(Request $request): Response
     {
+        $filtros = $this->filtros($request);
+        $servicios = $this->listado($filtros)->paginate(15)->withQueryString();
+
+        return Inertia::render('Catalogos/Servicios/Index', [
+            'servicios' => $this->conBloqueos($servicios),
+            'areas' => Area::orderBy('nombre')->get(['id', 'nombre']),
+            'metodos' => Metodo::orderBy('nombre')->get(['id', 'nombre']),
+            'filtros' => $filtros,
+        ]);
+    }
+
+    /**
+     * La lista entera, sin paginar, con los filtros que tenga el listado.
+     */
+    public function imprimir(Request $request): Response
+    {
+        $filtros = $this->filtros($request);
+
+        return $this->hojaDeCatalogo(
+            $request,
+            'servicios',
+            'Análisis',
+            $this->listado($filtros),
+            [
+                'N°' => fn (Servicio $r) => $r->numero,
+                'Clave' => fn (Servicio $r) => $r->clave,
+                'Siglas' => fn (Servicio $r) => $r->siglas,
+                'Descripción' => fn (Servicio $r) => $r->descripcion,
+                'Método' => fn (Servicio $r) => $r->metodo?->nombre,
+                'Área' => fn (Servicio $r) => $r->area?->nombre,
+                'Status' => fn (Servicio $r) => $r->activo ? 'Activo' : 'Inactivo',
+            ],
+            [
+                'Búsqueda' => $filtros['buscar'] ?? null,
+                'Área' => filled($filtros['area_id'] ?? null) ? Area::find($filtros['area_id'])?->nombre : null,
+                'Método' => filled($filtros['metodo_id'] ?? null) ? Metodo::find($filtros['metodo_id'])?->nombre : null,
+                'Status' => ['activos' => 'Activos', 'inactivos' => 'Inactivos'][$filtros['estado']] ?? null,
+            ],
+            horizontal: true,
+        );
+    }
+
+    private function filtros(Request $request): array
+    {
         $filtros = $request->only(['buscar', 'area_id', 'metodo_id']);
         // Por defecto se muestran todos; 'activos' o 'inactivos' filtran.
         $filtros['estado'] = in_array($request->input('estado'), ['activos', 'inactivos', 'todos'], true)
             ? $request->input('estado')
             : 'todos';
 
-        $servicios = Servicio::with(['area', 'metodo'])
+        return $filtros;
+    }
+
+    /**
+     * Consulta que comparten el listado y su hoja de impresión.
+     */
+    private function listado(array $filtros): Builder
+    {
+        return Servicio::with(['area', 'metodo'])
             ->when($filtros['buscar'] ?? null, function ($query, $buscar) {
                 $query->where(function ($query) use ($buscar) {
                     $query->where('clave', 'like', "%{$buscar}%")
@@ -54,16 +108,7 @@ class ServiciosController extends Controller
             ->when($filtros['area_id'] ?? null, fn ($query, $areaId) => $query->where('area_id', $areaId))
             ->when($filtros['metodo_id'] ?? null, fn ($query, $metodoId) => $query->where('metodo_id', $metodoId))
             ->when($filtros['estado'] !== 'todos', fn ($query) => $query->where('activo', $filtros['estado'] === 'activos'))
-            ->orderBy('clave')
-            ->paginate(15)
-            ->withQueryString();
-
-        return Inertia::render('Catalogos/Servicios/Index', [
-            'servicios' => $this->conBloqueos($servicios),
-            'areas' => Area::orderBy('nombre')->get(['id', 'nombre']),
-            'metodos' => Metodo::orderBy('nombre')->get(['id', 'nombre']),
-            'filtros' => $filtros,
-        ]);
+            ->orderBy('clave');
     }
 
     public function create(): Response

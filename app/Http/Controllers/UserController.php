@@ -60,6 +60,7 @@ class UserController extends Controller
         // crea la primera vez que inicia sesión (ver CrearContrasenaController).
         $user = User::create([
             'name' => $validated['name'],
+            'titulo' => $validated['titulo'] ?? null,
             'username' => $validated['username'],
             'email' => $validated['email'],
             'es_admin' => $validated['es_admin'] ?? false,
@@ -85,6 +86,7 @@ class UserController extends Controller
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,
+                'titulo' => $user->titulo,
                 'username' => $user->username,
                 'email' => $user->email,
                 'tiene_contrasena' => $user->password !== null,
@@ -108,6 +110,7 @@ class UserController extends Controller
 
         $user->fill([
             'name' => $validated['name'],
+            'titulo' => $validated['titulo'] ?? null,
             'username' => $validated['username'],
             'email' => $validated['email'],
             'es_admin' => $validated['es_admin'] ?? false,
@@ -188,6 +191,7 @@ class UserController extends Controller
     {
         return [
             'name' => ['required', 'string', 'max:255'],
+            'titulo' => ['nullable', 'string', 'max:50'],
             'username' => ['required', 'string', 'max:255', Rule::unique('users')->ignore($user)],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique('users')->ignore($user)],
             'area_ids' => ['nullable', 'array'],

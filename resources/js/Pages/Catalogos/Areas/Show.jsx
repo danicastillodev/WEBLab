@@ -40,7 +40,9 @@ export default function Show({ area, perfil, servicios, usuarios, asociaciones, 
                 <>
                     <Dato etiqueta="Nombre">{area.nombre}</Dato>
                     <Dato etiqueta="Perfil de captura de diagnóstico">{perfil}</Dato>
-                    <Dato etiqueta="Analista responsable">{area.analista_responsable?.nombre ?? 'Sin asignar'}</Dato>
+                    <Dato etiqueta="Analista responsable">
+                        {[area.analista_responsable?.titulo, area.analista_responsable?.name].filter(Boolean).join(' ') || 'Sin asignar'}
+                    </Dato>
                 </>
             }
         >

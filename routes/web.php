@@ -69,6 +69,27 @@ Route::middleware('auth')->group(function () {
         ->except(['show'])
         ->parameters(['roles' => 'rol']);
 
+    // Hoja para imprimir la lista entera de cada catálogo. Va antes de los
+    // resource para que 'imprimir' no se tome como el id de un registro.
+    foreach ([
+        'especies' => EspeciesController::class,
+        'estados' => EstadosController::class,
+        'metodos' => MetodosController::class,
+        'municipios' => MunicipiosController::class,
+        'pruebas' => PruebasController::class,
+        'razas' => RazasController::class,
+        'tipos-muestra' => TiposMuestraController::class,
+        'normas' => NormasController::class,
+        'propietarios' => PropietariosController::class,
+        'clientes' => ClientesController::class,
+        'productos' => ProductosController::class,
+        'servicios' => ServiciosController::class,
+        'funcion-zootecnicas' => FuncionZootecnicasController::class,
+        'areas' => AreasController::class,
+    ] as $modulo => $controlador) {
+        Route::get("{$modulo}/imprimir", [$controlador, 'imprimir'])->name("{$modulo}.imprimir");
+    }
+
     Route::resource('areas', AreasController::class);
 
     Route::get('configuracion/datos-generales', [DatosGeneralesController::class, 'edit'])->name('datos-generales.edit');
@@ -131,7 +152,6 @@ Route::middleware('auth')->group(function () {
             Route::get('{notaPago}/editar', 'edit')->whereNumber('notaPago')->name('edit');
             Route::put('{notaPago}', 'update')->whereNumber('notaPago')->name('update');
             Route::patch('{notaPago}/cancelar', 'cancelar')->whereNumber('notaPago')->name('cancelar');
-            Route::delete('{notaPago}', 'destroy')->whereNumber('notaPago')->name('destroy');
             Route::post('clientes', 'storeCliente')->name('store-cliente');
             Route::patch('clientes/{cliente}', 'updateCliente')->name('update-cliente');
             Route::delete('clientes/{cliente}', 'destroyCliente')->name('destroy-cliente');

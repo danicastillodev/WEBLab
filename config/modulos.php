@@ -112,6 +112,8 @@ return [
         'resultados' => 'ver',
         'vista-previa-resultado' => 'ver',
         'imprimir-resultado' => 'ver',
+        // Catálogos: la hoja con la lista entera es otra forma de consultarlos.
+        'imprimir' => 'ver',
     ],
 
     'dias' => [

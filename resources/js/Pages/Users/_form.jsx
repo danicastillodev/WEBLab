@@ -78,6 +78,19 @@ export default function UserForm({
             </div>
 
             <div>
+                <InputLabel htmlFor="titulo" value="Título" />
+                <TextInput
+                    id="titulo"
+                    value={data.titulo}
+                    onChange={(e) => setData('titulo', e.target.value)}
+                    className="mt-1 block w-full"
+                    placeholder="Ej. MVZ, QFB, Dr. (opcional)"
+                    maxLength={50}
+                />
+                <InputError message={errors.titulo} className="mt-2" />
+            </div>
+
+            <div>
                 <InputLabel htmlFor="name" value="Nombre completo" />
                 <TextInput
                     id="name"

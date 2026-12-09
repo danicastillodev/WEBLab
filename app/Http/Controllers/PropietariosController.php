@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\EliminaSinAsociaciones;
+use App\Http\Controllers\Concerns\ImprimeCatalogo;
 use App\Models\Estado;
 use App\Models\HistoriaClinica;
 use App\Models\Municipio;
 use App\Models\NotaPago;
 use App\Models\Propietario;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,17 +21,61 @@ use Inertia\Response;
 
 class PropietariosController extends Controller
 {
-    use EliminaSinAsociaciones;
+    use EliminaSinAsociaciones, ImprimeCatalogo;
 
     public function index(Request $request): Response
     {
-        $filtros = $request->only(['buscar']);
+        $filtros = $this->filtros($request);
+        $propietarios = $this->listado($filtros)->paginate(15)->withQueryString();
 
+        return Inertia::render('Catalogos/Propietarios/Index', [
+            'propietarios' => $this->conBloqueos($propietarios),
+            'filtros' => $filtros,
+        ]);
+    }
+
+    /**
+     * La lista entera, sin paginar, con los filtros que tenga el listado.
+     */
+    public function imprimir(Request $request): Response
+    {
+        $filtros = $this->filtros($request);
+
+        return $this->hojaDeCatalogo(
+            $request,
+            'propietarios',
+            'Propietarios',
+            $this->listado($filtros),
+            [
+                'Nombre' => fn (Propietario $r) => trim("{$r->nombre} {$r->apellidos}"),
+                'Teléfono' => fn (Propietario $r) => $r->telefono,
+                'CURP' => fn (Propietario $r) => $r->curp,
+                'RFC' => fn (Propietario $r) => $r->rfc,
+                'Direcciones' => fn (Propietario $r) => $r->direcciones_count,
+                'Explotaciones' => fn (Propietario $r) => $r->explotaciones_count,
+            ],
+            [
+                'Búsqueda' => $filtros['buscar'] ?? null,
+            ],
+            horizontal: true,
+        );
+    }
+
+    private function filtros(Request $request): array
+    {
+        return $request->only(['buscar']);
+    }
+
+    /**
+     * Consulta que comparten el listado y su hoja de impresión.
+     */
+    private function listado(array $filtros): Builder
+    {
         // Cada palabra debe aparecer en algún campo, así "ana pérez" encuentra
         // a Ana (nombre) Pérez (apellidos).
         $palabras = preg_split('/\s+/', trim($filtros['buscar'] ?? ''), -1, PREG_SPLIT_NO_EMPTY);
 
-        $propietarios = Propietario::withCount(['direcciones', 'explotaciones'])
+        return Propietario::withCount(['direcciones', 'explotaciones'])
             ->when($palabras, function ($query) use ($palabras) {
                 foreach ($palabras as $palabra) {
                     $query->where(fn ($q) => $q->where('nombre', 'like', "%{$palabra}%")
@@ -40,14 +86,7 @@ class PropietariosController extends Controller
                 }
             })
             ->orderBy('apellidos')
-            ->orderBy('nombre')
-            ->paginate(15)
-            ->withQueryString();
-
-        return Inertia::render('Catalogos/Propietarios/Index', [
-            'propietarios' => $this->conBloqueos($propietarios),
-            'filtros' => $filtros,
-        ]);
+            ->orderBy('nombre');
     }
 
     public function create(): Response

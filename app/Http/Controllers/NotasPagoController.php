@@ -69,9 +69,6 @@ class NotasPagoController extends Controller
                 'crear' => $user->tienePermisoGranular('facturacion.agregar_facturas'),
                 'editar' => $user->tienePermisoGranular('facturacion.modificar_facturas'),
                 'cancelar' => $user->tienePermisoGranular('facturacion.cancelar_factura'),
-                // Borrado definitivo, temporal y sólo para administradores:
-                // la vía normal es cancelar.
-                'eliminar' => (bool) $user->es_admin,
             ],
         ]);
     }
@@ -165,7 +162,7 @@ class NotasPagoController extends Controller
         $validated = $request->validate([
             'motivo_cancelacion' => ['required', 'string', 'max:1000'],
         ], [
-            'motivo_cancelacion.required' => 'Escribe el motivo de la cancelación.',
+            'motivo_cancelacion.required' => 'Escribe la justificación de la cancelación.',
         ]);
 
         if ($notaPago->cancelada) {
@@ -182,17 +179,6 @@ class NotasPagoController extends Controller
 
         return redirect()->route('notas-pago.index')
             ->with('success', "Nota de pago folio {$notaPago->folio} cancelada.");
-    }
-
-    public function destroy(Request $request, NotaPago $notaPago): RedirectResponse
-    {
-        abort_unless($request->user()->es_admin, 403);
-
-        // Conceptos y vínculos con historias clínicas se borran en cascada.
-        $notaPago->delete();
-
-        return redirect()->route('notas-pago.index')
-            ->with('success', "Nota de pago folio {$notaPago->folio} eliminada.");
     }
 
     /** @return array<string, mixed> */
