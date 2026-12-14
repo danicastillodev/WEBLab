@@ -18,15 +18,12 @@ deployment:
     #    gobierna la línea de comandos y puede ir por detrás del que sirve el
     #    sitio. En este servidor la web corre 8.3.33 mientras la CLI seguía en
     #    7.0.33, y artisan moría con "Composer detected issues in your platform".
-    #    Se elige el primer binario que sea realmente 8.3 o superior.
-    #
-    #    Además tiene que traer la extensión dom: artisan pinta su salida con
-    #    Termwind, que usa DOMDocument, y sin ella hasta "migrate" muere con
-    #    'Class "DOMDocument" not found'. El alt-php de CloudLinux trae dom.so
-    #    como módulo aparte que no siempre está activado para la CLI; si falta,
-    #    se prueba el mismo binario cargándolo con -d extension=dom.so.
-    - export PHP=$(for p in /opt/cpanel/ea-php83/root/usr/bin/php /opt/alt/php83/usr/bin/php /opt/cpanel/ea-php84/root/usr/bin/php /opt/alt/php84/usr/bin/php /usr/local/bin/php; do [ -x "$p" ] || continue; for f in "" "-d extension=dom.so"; do "$p" $f -r 'if (PHP_VERSION_ID < 80300 || !class_exists("DOMDocument")) exit(1);' 2>/dev/null && { echo "$p $f"; break 2; }; done; done)
-    - test -n "$PHP" || { echo "ERROR - no se encontro un PHP 8.3+ con la extension dom en el servidor"; exit 1; }
+    #    Se elige el primer binario que sea realmente 8.3 o superior y que,
+    #    con los -d extension=X.so que hagan falta, cargue todas las
+    #    extensiones que pide la app: la CLI del alt-php arranca casi sin
+    #    módulos (ver deploy/php-cli.sh).
+    - export PHP=$(/bin/sh ./deploy/php-cli.sh)
+    - test -n "$PHP" || { echo "ERROR - no se encontro un PHP 8.3+ con las extensiones necesarias"; exit 1; }
     - echo "PHP CLI -> $PHP ($($PHP -r 'echo PHP_VERSION;'))"
 
     # 1. Código de la aplicación (sin .env, sin storage: esos viven en el servidor)
