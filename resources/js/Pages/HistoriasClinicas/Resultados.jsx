@@ -45,7 +45,7 @@ const ESTILOS = `
         gap: 4mm;
     }
 
-    .reporte-logo { width: 18mm; height: auto; }
+    .reporte-logo { width: 28mm; height: auto; }
 
     .reporte-razon {
         font-size: 15pt;
@@ -85,6 +85,10 @@ const ESTILOS = `
     }
 
     .reporte-fila > * { flex: 1; }
+
+    /* Cada dato ocupa sólo lo que mide, uno tras otro. */
+    .reporte-fila-continua { gap: 8mm; }
+    .reporte-fila-continua > * { flex: none; }
 
     .reporte-etiqueta {
         font-weight: bold;
@@ -164,7 +168,7 @@ const ESTILOS = `
         text-transform: uppercase;
     }
 
-    .reporte-firma strong { display: block; }
+    .reporte-firma strong { display: block; text-transform: none; }
 
     .reporte-pie {
         display: flex;
@@ -297,7 +301,7 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
 
             <div className="reporte-titulo">
                 <span>F070</span>
-                <span>Reporte de Resultados</span>
+                <span>Informe de resultados</span>
                 <span />
             </div>
 
@@ -313,7 +317,7 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
                 <div style={{ marginTop: '2mm' }}>
                     <Dato etiqueta="Propietario">{nombreCompleto(historia.propietario)}</Dato>
                     <Dato etiqueta="Dirección">{calle}</Dato>
-                    <div className="reporte-fila">
+                    <div className="reporte-fila reporte-fila-continua">
                         <Dato etiqueta="Municipio">{direccion?.municipio?.nombre}</Dato>
                         <Dato etiqueta="Estado">{direccion?.estado?.nombre}</Dato>
                     </div>
@@ -358,11 +362,6 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
                 )}
             </div>
 
-            <div className="reporte-caja">
-                <p className="reporte-etiqueta">Observaciones:</p>
-                {observaciones && <p className="reporte-observaciones">{observaciones}</p>}
-            </div>
-
             <div className="reporte-caja reporte-firmas">
                 <div className="reporte-firma">
                     {firmaAnalista}
@@ -370,8 +369,13 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
                 </div>
                 <div className="reporte-firma">
                     {laboratorio?.jefe_laboratorio}
-                    <strong>Jefe de Laboratorio</strong>
+                    <strong>Jefe de laboratorio</strong>
                 </div>
+            </div>
+
+            <div className="reporte-caja">
+                <p className="reporte-etiqueta">Observaciones:</p>
+                {observaciones && <p className="reporte-observaciones">{observaciones}</p>}
             </div>
 
             <div className="reporte-caja">
