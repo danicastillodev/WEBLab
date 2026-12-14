@@ -3,7 +3,7 @@ import Avatar from '@/Components/Avatar';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink';
 import SelectorTema from '@/Components/SelectorTema';
 import { Link, router, usePage } from '@inertiajs/react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
     AdjustmentsHorizontalIcon, ArrowRightStartOnRectangleIcon, ArrowsRightLeftIcon, ArrowUturnLeftIcon,
     BanknotesIcon, BeakerIcon, BellAlertIcon, BookOpenIcon, BriefcaseIcon, BuildingLibraryIcon,
@@ -13,8 +13,11 @@ import {
     EyeDropperIcon, FingerPrintIcon, GlobeAltIcon, HomeIcon, IdentificationIcon, KeyIcon, ListBulletIcon,
     MapIcon, PlusCircleIcon, PresentationChartBarIcon, QuestionMarkCircleIcon, ReceiptPercentIcon,
     ReceiptRefundIcon, ScaleIcon, ShieldCheckIcon, Squares2X2Icon, SwatchIcon, TagIcon, UserCircleIcon,
-    MagnifyingGlassIcon, UserGroupIcon, UserIcon, UserPlusIcon, UsersIcon, XMarkIcon,
+    Bars3Icon, ChevronDoubleLeftIcon, MagnifyingGlassIcon, UserGroupIcon, UserIcon, UserPlusIcon, UsersIcon, XMarkIcon,
 } from '@heroicons/react/24/outline';
+
+// Preferencia de menú lateral oculto, guardada en el navegador.
+const CLAVE_MENU_OCULTO = 'menu_oculto';
 
 // Color de acento de cada sección del menú. Las clases van completas para
 // que Tailwind las detecte al compilar.
@@ -40,7 +43,7 @@ const esMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
 // Campo de búsqueda del menú. Con Ctrl+K / ⌘K o "/" se enfoca desde
 // cualquier parte; las flechas mueven la selección, Enter abre la opción
 // resaltada y Escape limpia la búsqueda.
-function BuscadorMenu({ valor, onCambio, onTecla, atajo = false, className = '' }) {
+function BuscadorMenu({ valor, onCambio, onTecla, atajo = false, onAtajo, className = '' }) {
     const campo = useRef(null);
 
     useEffect(() => {
@@ -49,13 +52,18 @@ function BuscadorMenu({ valor, onCambio, onTecla, atajo = false, className = '' 
             const escribiendo = e.target.closest?.('input, textarea, select, [contenteditable="true"]');
             if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !escribiendo)) {
                 e.preventDefault();
-                campo.current?.focus();
-                campo.current?.select();
+                // Si el menú está oculto, primero se muestra; el campo sólo
+                // admite el foco una vez visible, tras el siguiente render.
+                onAtajo?.();
+                setTimeout(() => {
+                    campo.current?.focus();
+                    campo.current?.select();
+                }, 0);
             }
         };
         window.addEventListener('keydown', alPresionar);
         return () => window.removeEventListener('keydown', alPresionar);
-    }, [atajo]);
+    }, [atajo, onAtajo]);
 
     return (
         <div className={`relative ${className}`}>
@@ -277,6 +285,35 @@ export default function AuthenticatedLayout({ header, children }) {
 
     const [showingNavigationDropdown, setShowingNavigationDropdown] = useState(false);
 
+    // Menú lateral oculto (sólo escritorio), recordado en el navegador.
+    const [menuOculto, setMenuOculto] = useState(() => {
+        try {
+            return localStorage.getItem(CLAVE_MENU_OCULTO) === '1';
+        } catch {
+            return false;
+        }
+    });
+    useEffect(() => {
+        try {
+            localStorage.setItem(CLAVE_MENU_OCULTO, menuOculto ? '1' : '0');
+        } catch {
+            // Sin almacenamiento: la preferencia dura sólo esta visita.
+        }
+    }, [menuOculto]);
+    const mostrarMenu = useCallback(() => setMenuOculto(false), []);
+
+    // Ctrl/⌘ + B muestra u oculta el menú (salvo al escribir en un texto largo).
+    useEffect(() => {
+        const alPresionar = (e) => {
+            if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'b') return;
+            if (e.target.closest?.('textarea, [contenteditable="true"]')) return;
+            e.preventDefault();
+            setMenuOculto((o) => !o);
+        };
+        window.addEventListener('keydown', alPresionar);
+        return () => window.removeEventListener('keydown', alPresionar);
+    }, []);
+
     // Grupos desplegados; al cargar se abre el que contiene la página actual.
     const [abiertos, setAbiertos] = useState(() =>
         Object.fromEntries(grupos.map((g) => [g.clave, g.activo])),
@@ -413,94 +450,130 @@ export default function AuthenticatedLayout({ header, children }) {
                 <div className="absolute left-1/4 top-1/3 h-72 w-72 rounded-full bg-indigo-300/20 blur-3xl motion-safe:animate-flotar" />
             </div>
 
-            {/* Sidebar */}
-            <aside className="relative z-10 hidden w-64 flex-shrink-0 flex-col border-r border-gray-200/70 bg-white/90 shadow-md backdrop-blur sm:flex">
-                {/* Franja de acento con los colores del logotipo. */}
-                <div className="h-1 bg-gradient-to-r from-indigo-500 via-sky-500 to-teal-500" aria-hidden="true" />
+            {/* Sidebar. Al ocultarse se pliega su ancho; el contenido conserva
+                los 16rem para no recolocarse durante la animación, e `inert`
+                lo saca del foco y del lector de pantalla mientras no se ve. */}
+            <aside
+                id="menu-lateral"
+                inert={menuOculto ? '' : undefined}
+                className={`relative z-10 hidden flex-shrink-0 overflow-hidden bg-white/90 shadow-md backdrop-blur transition-[width] duration-300 ease-in-out sm:block ${
+                    menuOculto ? 'w-0' : 'w-64 border-r border-gray-200/70'
+                }`}
+            >
+                <div className="flex h-full w-64 flex-col">
+                    {/* Franja de acento con los colores del logotipo. */}
+                    <div className="h-1 bg-gradient-to-r from-indigo-500 via-sky-500 to-teal-500" aria-hidden="true" />
 
-                {/* Logo */}
-                <div className="flex items-center justify-center border-b border-gray-100 bg-gradient-to-b from-sky-50 to-transparent px-6 py-4 dark:bg-none">
-                    <Link href="/" className="transition-transform duration-300 hover:scale-105">
-                        <ApplicationLogo className="h-20 w-auto opacity-90" />
-                    </Link>
-                </div>
-
-                {/* Buscador del menú */}
-                <div className="border-b border-gray-100 px-3 py-3">
-                    <BuscadorMenu valor={busqueda} onCambio={cambiarBusqueda} onTecla={teclaBusqueda} atajo />
-                </div>
-
-                {/* Nav links */}
-                <nav ref={nav} className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-                    {inicioVisible && (
-                        <Link
-                            href={route('dashboard')}
-                            data-resaltado={estaResaltado({ etiqueta: 'Inicio', href: route('dashboard') }) || undefined}
-                            className={`group flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm font-semibold transition duration-150 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
-                                route().current('dashboard') ? 'text-gray-900' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                            } ${estaResaltado({ etiqueta: 'Inicio', href: route('dashboard') }) ? 'bg-gray-100 ring-2 ring-indigo-300' : ''}`}
+                    {/* Logo */}
+                    <div className="relative flex items-center justify-center border-b border-gray-100 bg-gradient-to-b from-sky-50 to-transparent px-6 py-4 dark:bg-none">
+                        <button
+                            type="button"
+                            onClick={() => setMenuOculto(true)}
+                            title="Ocultar menú (Ctrl+B)"
+                            aria-label="Ocultar menú"
+                            aria-controls="menu-lateral"
+                            aria-expanded="true"
+                            className="absolute right-2 top-2 rounded-md p-1.5 text-gray-400 transition duration-150 hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
                         >
-                            {ficha(HomeIcon, 'indigo', route().current('dashboard'))}
-                            Inicio
+                            <ChevronDoubleLeftIcon className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                        <Link href="/" className="transition-transform duration-300 hover:scale-105">
+                            <ApplicationLogo className="h-20 w-auto opacity-90" />
                         </Link>
-                    )}
-
-                    {sinResultados}
-
-                    {gruposVisibles.map((grupo) => (
-                        <div key={grupo.clave}>
-                            {botonGrupo(grupo)}
-                            {(buscando || abiertos[grupo.clave]) && (
-                                <div className="mb-1 ms-[1.4rem] mt-1 flex flex-col space-y-0.5 border-l border-gray-200 ps-3 motion-safe:animate-desplegar">
-                                    {grupo.enlaces.map((e) => (
-                                        <EnlaceMenu
-                                            key={e.etiqueta}
-                                            href={e.pendiente ? '#' : e.href}
-                                            activo={!!e.activo}
-                                            pendiente={!!e.pendiente}
-                                            acento={grupo.acento}
-                                            icono={e.icono}
-                                            insignia={insigniaPendiente}
-                                            resaltado={estaResaltado(e)}
-                                        >
-                                            {e.etiqueta}
-                                        </EnlaceMenu>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    ))}
-                </nav>
-
-                {/* User section at bottom */}
-                <div className="border-t border-gray-200 px-3 py-4">
-                    <div className="mb-3 flex items-center gap-3 px-1">
-                        <Avatar user={user} />
-                        <div className="min-w-0">
-                            <div className="truncate text-sm font-medium text-gray-800">{user.name}</div>
-                            <div className="truncate text-xs text-gray-500">{user.email}</div>
-                        </div>
                     </div>
-                    <SelectorTema className="mb-2" />
-                    <div className="space-y-0.5">
-                        <EnlaceMenu href={route('profile.edit')} activo={route().current('profile.edit')} acento="indigo" icono={UserCircleIcon}>
-                            Perfil
-                        </EnlaceMenu>
-                        <Link
-                            href={route('logout')}
-                            method="post"
-                            as="button"
-                            className="group flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-start text-sm font-medium text-gray-600 transition duration-150 ease-in-out hover:bg-red-50 hover:text-red-700"
-                        >
-                            <Icono icono={ArrowRightStartOnRectangleIcon} className="text-gray-400 group-hover:text-red-500" />
-                            Cerrar sesión
-                        </Link>
+
+                    {/* Buscador del menú */}
+                    <div className="border-b border-gray-100 px-3 py-3">
+                        <BuscadorMenu valor={busqueda} onCambio={cambiarBusqueda} onTecla={teclaBusqueda} atajo onAtajo={mostrarMenu} />
+                    </div>
+
+                    {/* Nav links */}
+                    <nav ref={nav} className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+                        {inicioVisible && (
+                            <Link
+                                href={route('dashboard')}
+                                data-resaltado={estaResaltado({ etiqueta: 'Inicio', href: route('dashboard') }) || undefined}
+                                className={`group flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm font-semibold transition duration-150 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
+                                    route().current('dashboard') ? 'text-gray-900' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                                } ${estaResaltado({ etiqueta: 'Inicio', href: route('dashboard') }) ? 'bg-gray-100 ring-2 ring-indigo-300' : ''}`}
+                            >
+                                {ficha(HomeIcon, 'indigo', route().current('dashboard'))}
+                                Inicio
+                            </Link>
+                        )}
+
+                        {sinResultados}
+
+                        {gruposVisibles.map((grupo) => (
+                            <div key={grupo.clave}>
+                                {botonGrupo(grupo)}
+                                {(buscando || abiertos[grupo.clave]) && (
+                                    <div className="mb-1 ms-[1.4rem] mt-1 flex flex-col space-y-0.5 border-l border-gray-200 ps-3 motion-safe:animate-desplegar">
+                                        {grupo.enlaces.map((e) => (
+                                            <EnlaceMenu
+                                                key={e.etiqueta}
+                                                href={e.pendiente ? '#' : e.href}
+                                                activo={!!e.activo}
+                                                pendiente={!!e.pendiente}
+                                                acento={grupo.acento}
+                                                icono={e.icono}
+                                                insignia={insigniaPendiente}
+                                                resaltado={estaResaltado(e)}
+                                            >
+                                                {e.etiqueta}
+                                            </EnlaceMenu>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                    </nav>
+
+                    {/* User section at bottom */}
+                    <div className="border-t border-gray-200 px-3 py-4">
+                        <div className="mb-3 flex items-center gap-3 px-1">
+                            <Avatar user={user} />
+                            <div className="min-w-0">
+                                <div className="truncate text-sm font-medium text-gray-800">{user.name}</div>
+                                <div className="truncate text-xs text-gray-500">{user.email}</div>
+                            </div>
+                        </div>
+                        <SelectorTema className="mb-2" />
+                        <div className="space-y-0.5">
+                            <EnlaceMenu href={route('profile.edit')} activo={route().current('profile.edit')} acento="indigo" icono={UserCircleIcon}>
+                                Perfil
+                            </EnlaceMenu>
+                            <Link
+                                href={route('logout')}
+                                method="post"
+                                as="button"
+                                className="group flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-start text-sm font-medium text-gray-600 transition duration-150 ease-in-out hover:bg-red-50 hover:text-red-700"
+                            >
+                                <Icono icono={ArrowRightStartOnRectangleIcon} className="text-gray-400 group-hover:text-red-500" />
+                                Cerrar sesión
+                            </Link>
+                        </div>
                     </div>
                 </div>
             </aside>
 
+            {/* Botón para volver a mostrar el menú lateral oculto. */}
+            {menuOculto && (
+                <button
+                    type="button"
+                    onClick={() => setMenuOculto(false)}
+                    title="Mostrar menú (Ctrl+B)"
+                    aria-label="Mostrar menú"
+                    aria-controls="menu-lateral"
+                    aria-expanded="false"
+                    className="fixed left-3 top-3 z-30 hidden rounded-lg border border-gray-200 bg-white/90 p-2 text-gray-500 shadow-md backdrop-blur transition duration-150 hover:scale-105 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 motion-safe:animate-aparecer sm:block print:hidden"
+                >
+                    <Bars3Icon className="h-5 w-5" aria-hidden="true" />
+                </button>
+            )}
+
             {/* Main content */}
-            <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+            <div className={`relative z-10 flex min-w-0 flex-1 flex-col transition-[padding] duration-300 ${menuOculto ? 'sm:pl-14' : ''}`}>
                 {/* Mobile top bar */}
                 <div className="flex items-center justify-between border-b border-gray-100 bg-white px-4 py-3 sm:hidden">
                     <Link href="/"><ApplicationLogo className="h-10 w-auto opacity-90" /></Link>

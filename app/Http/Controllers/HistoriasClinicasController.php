@@ -17,6 +17,7 @@ use App\Models\Prueba;
 use App\Models\Raza;
 use App\Models\Servicio;
 use App\Models\TipoMuestra;
+use App\Support\ListadoHistoriasClinicas;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,6 +38,7 @@ class HistoriasClinicasController extends Controller
         // las historias que no están concluidas ni canceladas, pero los filtros del
         // formulario llegan vacíos para empezar una búsqueda.
         $porDefecto = ! $request->hasAny($filtroKeys);
+        $preferencias = ListadoHistoriasClinicas::preferencias($request->user());
 
         $fechaDesde = $request->input('fecha_desde', '');
         $fechaHasta = $request->input('fecha_hasta', '');
@@ -55,6 +57,8 @@ class HistoriasClinicasController extends Controller
         $historias = HistoriaClinica::with([
             'propietario',
             'explotacion:id,nombre',
+            'especie:id,nombre',
+            'funcionZootecnica:id,nombre',
             'creadoPor',
             // La columna "Análisis" del listado muestra la clave de cada uno.
             'muestras' => fn ($q) => $q->orderBy('id')->select('id', 'historia_clinica_id', 'servicio_id'),
@@ -73,7 +77,7 @@ class HistoriasClinicasController extends Controller
             ->when(filled($ejercicio), fn ($q) => $q->where('ejercicio', (int) $ejercicio))
             ->when(filled($estado), fn ($q) => $q->where('estado', $estado))
             ->when(filled($impreso), fn ($q) => $q->where('impreso', $impreso))
-            ->orderByDesc('fecha_recepcion')
+            ->tap(fn ($q) => ListadoHistoriasClinicas::ordenar($q, $preferencias['orden']['campo'], $preferencias['orden']['direccion']))
             ->paginate(15)
             ->withQueryString();
 
@@ -90,8 +94,34 @@ class HistoriasClinicasController extends Controller
                 'impreso' => $impreso,
             ],
             'porDefecto' => $porDefecto,
+            'columnasDisponibles' => ListadoHistoriasClinicas::disponibles(),
+            'preferencias' => $preferencias,
             'especies' => Especie::orderBy('nombre')->get(['id', 'nombre']),
         ]);
+    }
+
+    /**
+     * Guarda las columnas visibles (en su orden) y/o el orden del listado del
+     * usuario en sesión; con 'restablecer' vuelve a los valores por defecto.
+     */
+    public function preferenciasListado(Request $request): RedirectResponse
+    {
+        $validados = $request->validate([
+            'restablecer' => ['sometimes', 'boolean'],
+            'columnas' => ['sometimes', 'array', 'min:1'],
+            'columnas.*' => ['string', 'distinct', Rule::in(array_keys(ListadoHistoriasClinicas::COLUMNAS))],
+            'orden' => ['sometimes', 'array'],
+            'orden.campo' => ['required_with:orden', Rule::in(ListadoHistoriasClinicas::ordenables())],
+            'orden.direccion' => ['required_with:orden', Rule::in(['asc', 'desc'])],
+        ]);
+
+        ListadoHistoriasClinicas::guardar(
+            $request->user(),
+            Arr::only($validados, ['columnas', 'orden']),
+            $request->boolean('restablecer'),
+        );
+
+        return back();
     }
 
     public function create(): Response

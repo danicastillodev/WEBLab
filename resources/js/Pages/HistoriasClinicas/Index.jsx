@@ -1,8 +1,9 @@
 import EstadoBadge, { ESTADOS } from '@/Components/EstadoBadge';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { formatFecha, formatFechaHora } from '@/utils/fechas';
+import ConfigurarColumnas from './Partials/ConfigurarColumnas';
 
 // Etiquetas de "impreso"; el valor guardado es el de la columna del mismo nombre.
 const IMPRESOS = {
@@ -13,7 +14,7 @@ const IMPRESOS = {
 
 const ejercicioActual = String(new Date().getFullYear());
 
-export default function Index({ historias, filtros, porDefecto = false, especies }) {
+export default function Index({ historias, filtros, porDefecto = false, especies, columnasDisponibles, preferencias }) {
     const { flash, auth } = usePage().props;
     const [modalNumeroCaso, setModalNumeroCaso] = useState(flash?.numero_caso ?? null);
     const [modalNotaPago, setModalNotaPago] = useState(false);
@@ -123,6 +124,43 @@ export default function Index({ historias, filtros, porDefecto = false, especies
             router.patch(route('historias-clinicas.cancelar', historia.id));
         }
     }
+
+    // Columnas que eligió el usuario, en su orden, y el orden de los renglones.
+    const columnas = preferencias.columnas
+        .map((clave) => columnasDisponibles.find((c) => c.clave === clave))
+        .filter(Boolean);
+    const orden = preferencias.orden;
+
+    /** Clic en el encabezado: ordena por esa columna (o invierte el sentido) y lo recuerda. */
+    function ordenarPor(campo) {
+        const direccion = orden.campo === campo && orden.direccion === 'asc' ? 'desc' : 'asc';
+        router.patch(
+            route('historias-clinicas.preferencias-listado'),
+            { orden: { campo, direccion } },
+            { preserveState: true, preserveScroll: true },
+        );
+    }
+
+    /** Contenido de cada columna configurable del renglón. */
+    const celdas = {
+        numero_caso: (h) => <td className="px-6 py-4 text-sm text-gray-500">{h.numero_caso ?? '—'}</td>,
+        // Con muchos análisis las claves bajan de renglón en vez de ensanchar la tabla.
+        analisis: (h) => <td className="max-w-xs whitespace-normal px-6 py-4 text-sm text-gray-500">{clavesAnalisis(h) || '—'}</td>,
+        propietario: (h) => (
+            <td className="px-6 py-4 text-sm font-medium text-gray-900">
+                {[h.propietario?.nombre, h.propietario?.apellidos].filter(Boolean).join(' ')}
+            </td>
+        ),
+        explotacion: (h) => <td className="px-6 py-4 text-sm text-gray-500">{h.explotacion?.nombre ?? '—'}</td>,
+        fecha_recepcion: (h) => <td className="px-6 py-4 text-sm text-gray-500">{formatFechaHora(h.fecha_recepcion)}</td>,
+        fecha_muestra: (h) => <td className="px-6 py-4 text-sm text-gray-500">{formatFecha(h.fecha_muestra)}</td>,
+        estado: (h) => <td className="px-6 py-4 text-sm"><EstadoBadge estado={h.estado} /></td>,
+        impreso: (h) => <td className="px-6 py-4 text-sm text-gray-500">{IMPRESOS[h.impreso] ?? '—'}</td>,
+        registro: (h) => <td className="px-6 py-4 text-sm text-gray-500">{h.creado_por?.name ?? '—'}</td>,
+        ejercicio: (h) => <td className="px-6 py-4 text-sm text-gray-500">{h.ejercicio ?? '—'}</td>,
+        especie: (h) => <td className="px-6 py-4 text-sm text-gray-500">{h.especie?.nombre ?? '—'}</td>,
+        funcion_zootecnica: (h) => <td className="px-6 py-4 text-sm text-gray-500">{h.funcion_zootecnica?.nombre ?? '—'}</td>,
+    };
 
     const inputClass = 'block w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm shadow-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand';
 
@@ -273,11 +311,13 @@ export default function Index({ historias, filtros, porDefecto = false, especies
                         </div>
                     </form>
 
-                    {porDefecto && !listadoOculto && (
-                        <p className="mb-2 text-sm text-gray-500">
-                            Mostrando las historias clínicas que no están concluidas ni canceladas. Usa los filtros para buscar otras.
+                    <div className="mb-2 flex items-end justify-between gap-4">
+                        <p className="text-sm text-gray-500">
+                            {porDefecto && !listadoOculto
+                                && 'Mostrando las historias clínicas que no están concluidas ni canceladas. Usa los filtros para buscar otras.'}
                         </p>
-                    )}
+                        <ConfigurarColumnas disponibles={columnasDisponibles} visibles={preferencias.columnas} />
+                    </div>
 
                     <div className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
                         {/* Si la pantalla no alcanza, la tabla se desplaza de lado para ver todas las opciones. */}
@@ -285,22 +325,34 @@ export default function Index({ historias, filtros, porDefecto = false, especies
                         <table className="min-w-full divide-y divide-gray-200 whitespace-nowrap">
                             <thead className="bg-gray-50">
                                 <tr>
-                                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">No. Caso</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Análisis</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Propietario</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Explotación</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Fecha Recepción</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Fecha Muestra</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Status</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Impreso</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Registró</th>
+                                    {columnas.map((columna) => (
+                                        <th
+                                            key={columna.clave}
+                                            className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500"
+                                            aria-sort={orden.campo === columna.clave ? (orden.direccion === 'asc' ? 'ascending' : 'descending') : undefined}
+                                        >
+                                            {columna.ordenable ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => ordenarPor(columna.clave)}
+                                                    className={`inline-flex items-center gap-1 uppercase tracking-wider hover:text-gray-800 ${orden.campo === columna.clave ? 'text-gray-900' : ''}`}
+                                                    title={`Ordenar por ${columna.etiqueta}`}
+                                                >
+                                                    {columna.etiqueta}
+                                                    <span aria-hidden="true" className={orden.campo === columna.clave ? '' : 'invisible'}>
+                                                        {orden.direccion === 'asc' ? '▲' : '▼'}
+                                                    </span>
+                                                </button>
+                                            ) : columna.etiqueta}
+                                        </th>
+                                    ))}
                                     <th className="px-6 py-3" />
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-200 bg-white">
                                 {filas.length === 0 && (
                                     <tr>
-                                        <td colSpan={10} className="px-6 py-4 text-center text-sm text-gray-500">
+                                        <td colSpan={columnas.length + 1} className="px-6 py-4 text-center text-sm text-gray-500">
                                             {listadoOculto
                                                 ? 'Elige los filtros y pulsa "Buscar" para ver historias clínicas.'
                                                 : 'No se encontraron historias clínicas con los filtros seleccionados.'}
@@ -313,22 +365,9 @@ export default function Index({ historias, filtros, porDefecto = false, especies
                                         onClick={(e) => consultar(e, historia)}
                                         className="cursor-pointer hover:bg-gray-50"
                                     >
-                                        <td className="px-6 py-4 text-sm text-gray-500">
-                                            {historia.numero_caso ?? '—'}
-                                        </td>
-                                        {/* Con muchos análisis las claves bajan de renglón en vez de ensanchar la tabla. */}
-                                        <td className="max-w-xs whitespace-normal px-6 py-4 text-sm text-gray-500">
-                                            {clavesAnalisis(historia) || '—'}
-                                        </td>
-                                        <td className="px-6 py-4 text-sm font-medium text-gray-900">
-                                            {[historia.propietario?.nombre, historia.propietario?.apellidos].filter(Boolean).join(' ')}
-                                        </td>
-                                        <td className="px-6 py-4 text-sm text-gray-500">{historia.explotacion?.nombre ?? '—'}</td>
-                                        <td className="px-6 py-4 text-sm text-gray-500">{formatFechaHora(historia.fecha_recepcion)}</td>
-                                        <td className="px-6 py-4 text-sm text-gray-500">{formatFecha(historia.fecha_muestra)}</td>
-                                        <td className="px-6 py-4 text-sm"><EstadoBadge estado={historia.estado} /></td>
-                                        <td className="px-6 py-4 text-sm text-gray-500">{IMPRESOS[historia.impreso] ?? '—'}</td>
-                                        <td className="px-6 py-4 text-sm text-gray-500">{historia.creado_por?.name ?? '—'}</td>
+                                        {columnas.map((columna) => (
+                                            <Fragment key={columna.clave}>{celdas[columna.clave](historia)}</Fragment>
+                                        ))}
                                         <td className="px-6 py-4 text-right text-sm">
                                             <div className="flex items-center justify-end gap-4">
                                                 {historia.tiene_resultados && (

@@ -36,6 +36,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'es_admin' => 'boolean',
             'dias_permitidos' => 'array',
+            'preferencias' => 'array',
         ];
     }
 
