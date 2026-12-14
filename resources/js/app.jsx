@@ -5,7 +5,7 @@ import { createInertiaApp } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
 
-const appName = import.meta.env.VITE_APP_NAME || 'WEBLab';
+const appName = import.meta.env.VITE_APP_NAME || 'WebLab';
 
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,
