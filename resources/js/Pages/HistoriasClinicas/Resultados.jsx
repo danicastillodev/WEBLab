@@ -148,11 +148,6 @@ const ESTILOS = `
 
     .reporte-tabla th { background: #eef2ff; }
 
-    .reporte-observaciones {
-        margin-top: 1mm;
-        white-space: pre-line;
-    }
-
     .reporte-firmas {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -262,7 +257,6 @@ function Resultado({ diagnostico }) {
 
 function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fechaImpresion, impresiones, firmaAnalista }) {
     const diagnostico = muestra.diagnostico;
-    const observaciones = diagnostico.extras?.observaciones?.texto;
     const medicoMuestra = historia.medico_muestra;
     const servicio = muestra.servicio ?? {};
     const caso = [historia.numero_caso, servicio.siglas].filter(Boolean).join('-');
@@ -371,11 +365,6 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
                     {laboratorio?.jefe_laboratorio}
                     <strong>Jefe de laboratorio</strong>
                 </div>
-            </div>
-
-            <div className="reporte-caja">
-                <p className="reporte-etiqueta">Observaciones:</p>
-                {observaciones && <p className="reporte-observaciones">{observaciones}</p>}
             </div>
 
             <div className="reporte-caja">
