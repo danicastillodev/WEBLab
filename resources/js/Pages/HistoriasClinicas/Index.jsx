@@ -2,7 +2,7 @@ import EstadoBadge, { ESTADOS } from '@/Components/EstadoBadge';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
-import { formatFechaHora } from '@/utils/fechas';
+import { formatFecha, formatFechaHora } from '@/utils/fechas';
 
 // Etiquetas de "impreso"; el valor guardado es el de la columna del mismo nombre.
 const IMPRESOS = {
@@ -88,7 +88,7 @@ export default function Index({ historias, filtros, porDefecto = false, especies
     }
 
     // Se mandan los filtros vacíos (no omitidos): sin ningún parámetro el
-    // controlador redirige al filtro de hoy.
+    // controlador lista solo las historias no concluidas ni canceladas.
     function mostrarTodas() {
         const todasFiltro = {
             fecha_desde: '', fecha_hasta: '', propietario: '', numero_caso: '',
@@ -275,7 +275,7 @@ export default function Index({ historias, filtros, porDefecto = false, especies
 
                     {porDefecto && !listadoOculto && (
                         <p className="mb-2 text-sm text-gray-500">
-                            Mostrando las historias clínicas de hoy sin imprimir. Usa los filtros para buscar otras.
+                            Mostrando las historias clínicas que no están concluidas ni canceladas. Usa los filtros para buscar otras.
                         </p>
                     )}
 
@@ -285,11 +285,12 @@ export default function Index({ historias, filtros, porDefecto = false, especies
                         <table className="min-w-full divide-y divide-gray-200 whitespace-nowrap">
                             <thead className="bg-gray-50">
                                 <tr>
-                                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Ejercicio</th>
                                     <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">No. Caso</th>
                                     <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Análisis</th>
                                     <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Propietario</th>
+                                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Explotación</th>
                                     <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Fecha Recepción</th>
+                                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Fecha Muestra</th>
                                     <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Status</th>
                                     <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Impreso</th>
                                     <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Registró</th>
@@ -299,7 +300,7 @@ export default function Index({ historias, filtros, porDefecto = false, especies
                             <tbody className="divide-y divide-gray-200 bg-white">
                                 {filas.length === 0 && (
                                     <tr>
-                                        <td colSpan={9} className="px-6 py-4 text-center text-sm text-gray-500">
+                                        <td colSpan={10} className="px-6 py-4 text-center text-sm text-gray-500">
                                             {listadoOculto
                                                 ? 'Elige los filtros y pulsa "Buscar" para ver historias clínicas.'
                                                 : 'No se encontraron historias clínicas con los filtros seleccionados.'}
@@ -312,7 +313,6 @@ export default function Index({ historias, filtros, porDefecto = false, especies
                                         onClick={(e) => consultar(e, historia)}
                                         className="cursor-pointer hover:bg-gray-50"
                                     >
-                                        <td className="px-6 py-4 text-sm text-gray-500">{historia.ejercicio ?? '—'}</td>
                                         <td className="px-6 py-4 text-sm text-gray-500">
                                             {historia.numero_caso ?? '—'}
                                         </td>
@@ -323,7 +323,9 @@ export default function Index({ historias, filtros, porDefecto = false, especies
                                         <td className="px-6 py-4 text-sm font-medium text-gray-900">
                                             {[historia.propietario?.nombre, historia.propietario?.apellidos].filter(Boolean).join(' ')}
                                         </td>
+                                        <td className="px-6 py-4 text-sm text-gray-500">{historia.explotacion?.nombre ?? '—'}</td>
                                         <td className="px-6 py-4 text-sm text-gray-500">{formatFechaHora(historia.fecha_recepcion)}</td>
+                                        <td className="px-6 py-4 text-sm text-gray-500">{formatFecha(historia.fecha_muestra)}</td>
                                         <td className="px-6 py-4 text-sm"><EstadoBadge estado={historia.estado} /></td>
                                         <td className="px-6 py-4 text-sm text-gray-500">{IMPRESOS[historia.impreso] ?? '—'}</td>
                                         <td className="px-6 py-4 text-sm text-gray-500">{historia.creado_por?.name ?? '—'}</td>

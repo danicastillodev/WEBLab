@@ -25,3 +25,10 @@ export function formatFechaHoraISO(valor) {
     const hora = texto.slice(11, 16);
     return hora ? `${y}/${m}/${d} ${hora}` : `${y}/${m}/${d}`;
 }
+
+/** Fecha sin hora ('2026-05-05' o ISO) como dd/mm/aaaa; '—' si no hay. */
+export function formatFecha(valor) {
+    if (!valor) return '—';
+    const [y, m, d] = String(valor).slice(0, 10).split('-');
+    return y && m && d ? `${d}/${m}/${y}` : String(valor);
+}

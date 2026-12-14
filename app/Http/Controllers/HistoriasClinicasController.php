@@ -33,11 +33,10 @@ class HistoriasClinicasController extends Controller
     {
         $filtroKeys = ['fecha_desde', 'fecha_hasta', 'propietario', 'numero_caso', 'especie_id', 'ejercicio', 'estado', 'impreso'];
 
-        // Sin ningún filtro (primera visita, o tras guardar) se listan las
-        // historias de hoy del ejercicio en curso sin imprimir, pero los
-        // filtros del formulario llegan vacíos para empezar una búsqueda.
+        // Sin ningún filtro (primera visita, o tras guardar) se listan todas
+        // las historias que no están concluidas ni canceladas, pero los filtros del
+        // formulario llegan vacíos para empezar una búsqueda.
         $porDefecto = ! $request->hasAny($filtroKeys);
-        $defecto = $porDefecto ? $this->filtrosPorDefecto() : [];
 
         $fechaDesde = $request->input('fecha_desde', '');
         $fechaHasta = $request->input('fecha_hasta', '');
@@ -55,6 +54,7 @@ class HistoriasClinicasController extends Controller
 
         $historias = HistoriaClinica::with([
             'propietario',
+            'explotacion:id,nombre',
             'creadoPor',
             // La columna "Análisis" del listado muestra la clave de cada uno.
             'muestras' => fn ($q) => $q->orderBy('id')->select('id', 'historia_clinica_id', 'servicio_id'),
@@ -63,10 +63,7 @@ class HistoriasClinicasController extends Controller
             // El botón de imprimir resultados sale en cuanto hay un análisis emitido.
             ->withExists(['muestras as tiene_resultados' => fn ($q) => $q
                 ->whereHas('diagnostico', fn ($d) => $d->where('estado', Diagnostico::ESTADO_EMITIDO))])
-            ->when($porDefecto, fn ($q) => $q
-                ->whereDate('fecha_recepcion', $defecto['fecha_desde'])
-                ->where('ejercicio', $defecto['ejercicio'])
-                ->where('impreso', $defecto['impreso']))
+            ->when($porDefecto, fn ($q) => $q->whereNotIn('estado', [HistoriaClinica::ESTADO_CONCLUIDA, HistoriaClinica::ESTADO_CANCELADA]))
             ->when(filled($fechaDesde), fn ($q) => $q->whereDate('fecha_recepcion', '>=', $fechaDesde))
             ->when(filled($fechaHasta), fn ($q) => $q->whereDate('fecha_recepcion', '<=', $fechaHasta))
             ->when(filled($propietario), fn ($q) => $q->whereHas('propietario', fn ($sq) => $sq->whereRaw("CONCAT(nombre, ' ', COALESCE(apellidos, '')) LIKE ?", ["%{$propietario}%"])
@@ -753,23 +750,5 @@ class HistoriasClinicasController extends Controller
         if ($errores) {
             throw ValidationException::withMessages($errores);
         }
-    }
-
-    /**
-     * Lo que lista el índice cuando no recibe ningún filtro: las historias de
-     * hoy, del ejercicio en curso, sin imprimir.
-     *
-     * @return array{fecha_desde: string, fecha_hasta: string, ejercicio: int, impreso: string}
-     */
-    private function filtrosPorDefecto(): array
-    {
-        $hoy = now()->toDateString();
-
-        return [
-            'fecha_desde' => $hoy,
-            'fecha_hasta' => $hoy,
-            'ejercicio' => now()->year,
-            'impreso' => HistoriaClinica::IMPRESO_NO,
-        ];
     }
 }

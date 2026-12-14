@@ -6,6 +6,7 @@ use App\Models\Diagnostico;
 use App\Models\Direccion;
 use App\Models\Especie;
 use App\Models\Estado;
+use App\Models\Explotacion;
 use App\Models\HistoriaClinica;
 use App\Models\Municipio;
 use App\Models\Propietario;
@@ -138,6 +139,23 @@ class HistoriasClinicasFiltrosTest extends TestCase
         $this->assertSame('Lupita Ramírez', $historias[0]['creado_por']['name']);
     }
 
+    public function test_el_listado_incluye_la_explotacion_y_la_fecha_de_muestra(): void
+    {
+        $historia = $this->historia(['fecha_muestra' => '2026-05-04']);
+        $explotacion = Explotacion::create([
+            'propietario_id' => $historia->propietario_id, 'nombre' => 'Granja La Esperanza',
+        ]);
+        $historia->update(['explotacion_id' => $explotacion->id]);
+
+        $respuesta = $this->actingAs(User::factory()->create(['es_admin' => true]))
+            ->get(route('historias-clinicas.index', ['ejercicio' => 2026]))
+            ->assertOk();
+
+        $fila = $respuesta->viewData('page')['props']['historias']['data'][0];
+        $this->assertSame('Granja La Esperanza', $fila['explotacion']['nombre']);
+        $this->assertStringStartsWith('2026-05-04', (string) $fila['fecha_muestra']);
+    }
+
     /**
      * El botón "Todas" manda los filtros vacíos: no debe redirigir al filtro
      * de hoy, sino listar todas las historias, paginadas.
@@ -171,21 +189,22 @@ class HistoriasClinicasFiltrosTest extends TestCase
     }
 
     /**
-     * Sin parámetros se listan las historias de hoy, del ejercicio en curso y
-     * sin imprimir, pero los filtros llegan vacíos para empezar una búsqueda.
+     * Sin parámetros se listan las historias que no están concluidas ni canceladas, sin
+     * importar la fecha, pero los filtros llegan vacíos para empezar una búsqueda.
      */
-    public function test_sin_filtros_lista_las_de_hoy_sin_imprimir_con_los_filtros_vacios(): void
+    public function test_sin_filtros_lista_las_no_concluidas_ni_canceladas_con_los_filtros_vacios(): void
     {
-        $deHoy = $this->historia(['fecha_recepcion' => now()]);
-        $this->historia(['fecha_recepcion' => now(), 'impreso' => HistoriaClinica::IMPRESO_PARCIAL]);
-        $this->historia(['fecha_recepcion' => now()->subDay()]);
+        $pendiente = $this->historia(['fecha_recepcion' => now()->subYear()]);
+        $parcial = $this->historia(['fecha_recepcion' => now()->subDay(), 'estado' => HistoriaClinica::ESTADO_RESULTADO_PARCIAL, 'impreso' => HistoriaClinica::IMPRESO_PARCIAL]);
+        $this->historia(['fecha_recepcion' => now(), 'estado' => HistoriaClinica::ESTADO_CONCLUIDA]);
+        $this->historia(['fecha_recepcion' => now(), 'estado' => HistoriaClinica::ESTADO_CANCELADA]);
 
         $respuesta = $this->actingAs(User::factory()->create(['es_admin' => true]))
             ->get(route('historias-clinicas.index'))
             ->assertOk();
 
         $props = $respuesta->viewData('page')['props'];
-        $this->assertSame([$deHoy->id], array_column($props['historias']['data'], 'id'));
+        $this->assertEqualsCanonicalizing([$pendiente->id, $parcial->id], array_column($props['historias']['data'], 'id'));
         $this->assertTrue($props['porDefecto']);
         $this->assertSame([''], array_values(array_unique($props['filtros'])));
     }
