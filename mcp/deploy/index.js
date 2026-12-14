@@ -501,7 +501,8 @@ async function remoteLogs(args) {
     const archivo = partes.pop();
     const dir = ["", config.appDir, ...partes].filter(Boolean).join("/");
 
-    const { texto, error } = await leerArchivo(`~/${dir}`, archivo, lines, args.filter);
+    // Fileman no expande "~": hay que darle la ruta absoluta del home.
+    const { texto, error } = await leerArchivo(`/home/${config.user}/${dir}`, archivo, lines, args.filter);
     if (error) return fail(error);
 
     return ok(`== ~/${dir}/${archivo} (últimas ${lines} líneas) ==\n${texto}`);
