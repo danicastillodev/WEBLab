@@ -114,6 +114,9 @@ return [
         'imprimir-resultado' => 'ver',
         // Catálogos: la hoja con la lista entera es otra forma de consultarlos.
         'imprimir' => 'ver',
+        // historias-clinicas.preferencias-listado: acomodar columnas y orden del
+        // listado propio es parte de consultarlo.
+        'preferencias-listado' => 'ver',
     ],
 
     'dias' => [

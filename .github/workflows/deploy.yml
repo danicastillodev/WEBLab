@@ -51,7 +51,11 @@ jobs:
 
       # Todas las dependencias de front están en devDependencies, así que el
       # npm ci de arriba es completo: sin él no habría Vite para compilar.
+      # En CI no hay .env: el nombre que Vite incrusta en el título de la
+      # pestaña se pasa aquí, o el front usaría el valor por defecto.
       - name: Compilar assets
+        env:
+          VITE_APP_NAME: WEBLab
         run: npm run build
 
       - name: Publicar en la rama deploy

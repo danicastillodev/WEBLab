@@ -225,6 +225,8 @@ Route::middleware('auth')->group(function () {
             Route::patch('funcion-zootecnica/{funcion_zootecnica}', 'updateFuncionZootecnica')->name('update-funcion-zootecnica');
             Route::delete('funcion-zootecnica/{funcion_zootecnica}', 'destroyFuncionZootecnica')->name('destroy-funcion-zootecnica');
 
+            Route::patch('preferencias-listado', 'preferenciasListado')->name('preferencias-listado');
+
             Route::get('ticket/{historia_clinica}', 'ticket')->name('ticket');
             Route::patch('{historia_clinica}/cancelar', 'cancel')->name('cancelar');
         });
