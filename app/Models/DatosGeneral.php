@@ -19,7 +19,6 @@ class DatosGeneral extends Model
         'telefono',
         'email',
         'jefe_laboratorio',
-        'medico_responsable',
         'numero_autorizacion',
     ];
 
