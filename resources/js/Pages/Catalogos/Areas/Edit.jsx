@@ -73,7 +73,7 @@ export default function Edit({ area, perfiles, usuarios }) {
                                     {usuarios.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
                                 </select>
                                 <p className="mt-1 text-xs text-gray-500">
-                                    Firma los resultados emitidos en esta área, salvo el PCR de influenza aviar.
+                                    Firma los resultados emitidos en esta área cuando el análisis no tiene analista asignado.
                                 </p>
                                 <InputError message={errors.analista_responsable_id} className="mt-2" />
                             </div>

@@ -33,7 +33,6 @@ class DatosGeneralesController extends Controller
             'telefono' => ['nullable', 'digits:10'],
             'email' => ['nullable', 'email', 'max:255'],
             'jefe_laboratorio' => ['required', 'string', 'max:150'],
-            'medico_responsable' => ['nullable', 'string', 'max:150'],
             'numero_autorizacion' => ['nullable', 'string', 'max:100'],
         ], [
             'telefono.digits' => 'El teléfono debe tener exactamente 10 dígitos.',

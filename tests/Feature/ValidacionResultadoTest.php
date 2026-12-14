@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Diagnosticos\PerfilDiagnostico;
+use App\Models\Analista;
 use App\Models\Area;
 use App\Models\DatosGeneral;
 use App\Models\Diagnostico;
@@ -142,6 +143,11 @@ class ValidacionResultadoTest extends TestCase
         $analista = User::factory()->create(['name' => 'Dr. Mendoza']);
         $muestra->servicio->area->update(['analista_responsable_id' => $analista->id]);
         $firma('Dr. Mendoza');
+
+        // El analista asignado al análisis en servicios va antes que el área.
+        $asignado = Analista::create(['nombre' => 'MVZ Laura Gil', 'area_id' => $muestra->servicio->area_id]);
+        $muestra->servicio->update(['analista_id' => $asignado->id]);
+        $firma('MVZ Laura Gil');
     }
 
     public function test_sin_emisor_registrado_firma_quien_capturo_el_diagnostico(): void
@@ -157,14 +163,13 @@ class ValidacionResultadoTest extends TestCase
         $this->imprimir($muestra)->assertInertia(fn ($page) => $page->where('firmaAnalista', 'QFB Luis Soto'));
     }
 
-    public function test_en_el_pcr_de_influenza_aviar_firma_el_medico_responsable(): void
+    public function test_el_pcr_de_influenza_aviar_firma_como_cualquier_analisis(): void
     {
         $muestra = $this->analisis(PerfilDiagnostico::Pcr);
         $analista = User::factory()->create(['name' => 'Dr. Mendoza']);
         $muestra->servicio->area->update(['analista_responsable_id' => $analista->id]);
-        DatosGeneral::first()->update(['medico_responsable' => 'Dra. Influenza']);
 
-        $this->imprimir($muestra)->assertInertia(fn ($page) => $page->where('firmaAnalista', 'Dra. Influenza'));
+        $this->imprimir($muestra)->assertInertia(fn ($page) => $page->where('firmaAnalista', 'Dr. Mendoza'));
     }
 
     public function test_el_folio_muestra_los_datos_del_resultado(): void

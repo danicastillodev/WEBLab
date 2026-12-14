@@ -114,7 +114,7 @@ class ReporteResultadosController extends Controller
             'numero' => $vigentes->search(fn ($m) => $m->id === $muestra->id) + 1,
             'total' => $vigentes->count(),
             'datosGenerales' => $datosGenerales,
-            'firmaAnalista' => $this->firmaAnalista($muestra, $datosGenerales),
+            'firmaAnalista' => $this->firmaAnalista($muestra),
             'usuario' => $request->user()->username ?? $request->user()->name,
             'fechaImpresion' => now()->format('d/m/Y H:i'),
             'puedeImprimir' => $request->user()->tienePermisoGranular(self::PERMISO_IMPRIMIR),
@@ -159,16 +159,15 @@ class ReporteResultadosController extends Controller
     }
 
     /**
-     * Nombre que firma como analista: el responsable del área del análisis o,
-     * si el área no tiene, quien emitió el resultado, con su título. En los
+     * Nombre que firma como analista: el analista asignado al análisis en el
+     * catálogo de servicios; si no tiene, el responsable del área del análisis
+     * y, si el área tampoco, quien emitió el resultado, con su título. En los
      * emitidos antes de registrar al emisor firma quien capturó el diagnóstico.
-     * En el PCR de influenza aviar firma el médico responsable de datos
-     * generales.
      */
-    private function firmaAnalista(Muestra $muestra, ?DatosGeneral $datosGenerales): ?string
+    private function firmaAnalista(Muestra $muestra): ?string
     {
-        if ($muestra->servicio?->esInfluenzaAviarPcr() && filled($datosGenerales?->medico_responsable)) {
-            return $datosGenerales->medico_responsable;
+        if (filled($muestra->servicio?->analista?->nombre)) {
+            return $muestra->servicio->analista->nombre;
         }
 
         $firmante = $muestra->servicio?->area?->analistaResponsable
