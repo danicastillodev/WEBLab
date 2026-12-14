@@ -55,7 +55,7 @@ jobs:
       # pestaña se pasa aquí, o el front usaría el valor por defecto.
       - name: Compilar assets
         env:
-          VITE_APP_NAME: WEBLab
+          VITE_APP_NAME: WebLab
         run: npm run build
 
       - name: Publicar en la rama deploy
