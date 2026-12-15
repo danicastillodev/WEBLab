@@ -10,6 +10,7 @@ use App\Models\Estado;
 use App\Models\HistoriaClinica;
 use App\Models\Muestra;
 use App\Models\Municipio;
+use App\Models\Norma;
 use App\Models\Propietario;
 use App\Models\Raza;
 use App\Models\Servicio;
@@ -181,6 +182,18 @@ class ReporteResultadosTest extends TestCase
 
         $this->imprimir($copro);
         $this->assertSame(HistoriaClinica::IMPRESO_SI, $this->historia->fresh()->impreso);
+    }
+
+    public function test_la_hoja_trae_las_normas_en_su_orden_de_impresion(): void
+    {
+        $emitido = $this->analisis('PCR', Diagnostico::ESTADO_EMITIDO);
+        [$a, $b] = [Norma::create(['nombre' => 'A']), Norma::create(['nombre' => 'B'])];
+        $emitido->servicio->normas()->attach([$a->id => ['orden' => 2], $b->id => ['orden' => 1]]);
+
+        $this->vistaPrevia($emitido)
+            ->assertInertia(fn ($page) => $page
+                ->where('muestra.servicio.normas.0.nombre', 'B')
+                ->where('muestra.servicio.normas.1.nombre', 'A'));
     }
 
     public function test_requiere_permiso_para_ver_historias(): void

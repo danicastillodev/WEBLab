@@ -214,6 +214,43 @@ class ServiciosTest extends TestCase
         $this->assertEquals([$n2->id], $servicio->fresh()->normas->pluck('id')->all());
     }
 
+    public function test_las_normas_se_guardan_en_el_orden_de_impresion(): void
+    {
+        $servicio = Servicio::create(['clave' => 'BTA24', 'descripcion' => 'BACTER. AGUAS']);
+        [$a, $b, $c] = [Norma::create(['nombre' => 'A']), Norma::create(['nombre' => 'B']), Norma::create(['nombre' => 'C'])];
+
+        $this->actingAs($this->admin())
+            ->patch(route('servicios.update', $servicio), [
+                'clave' => 'BTA24', 'descripcion' => 'BACTER. AGUAS', 'normas' => [$c->id, $a->id, $b->id],
+            ])
+            ->assertRedirect(route('servicios.index'));
+
+        $this->assertEquals([$c->id, $a->id, $b->id], $servicio->fresh()->normas->pluck('id')->all());
+
+        // Reordenar sin cambiar cuáles son.
+        $this->patch(route('servicios.update', $servicio), [
+            'clave' => 'BTA24', 'descripcion' => 'BACTER. AGUAS', 'normas' => [$b->id, $c->id, $a->id],
+        ]);
+        $this->assertEquals([$b->id, $c->id, $a->id], $servicio->fresh()->normas->pluck('id')->all());
+
+        $this->get(route('servicios.edit', $servicio))
+            ->assertInertia(fn ($page) => $page
+                ->where('servicio.normas.0.id', $b->id)
+                ->where('servicio.normas.2.id', $a->id));
+    }
+
+    public function test_no_acepta_normas_repetidas(): void
+    {
+        $servicio = Servicio::create(['clave' => 'BTA24', 'descripcion' => 'BACTER. AGUAS']);
+        $norma = Norma::create(['nombre' => 'A']);
+
+        $this->actingAs($this->admin())
+            ->patch(route('servicios.update', $servicio), [
+                'clave' => 'BTA24', 'descripcion' => 'BACTER. AGUAS', 'normas' => [$norma->id, $norma->id],
+            ])
+            ->assertSessionHasErrors('normas.0');
+    }
+
     public function test_no_acepta_tipos_de_muestra_ligados_a_una_prueba(): void
     {
         $prueba = Prueba::create(['nombre' => 'Brucela']);

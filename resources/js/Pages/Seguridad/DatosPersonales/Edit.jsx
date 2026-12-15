@@ -6,8 +6,9 @@ import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { useRef } from 'react';
+import AccesosRapidosForm from './Partials/AccesosRapidosForm';
 
-export default function Edit() {
+export default function Edit({ accesosRapidos, accesosRapidosPorDefecto }) {
     const { flash, auth } = usePage().props;
     const user = auth.user;
 
@@ -166,6 +167,8 @@ export default function Edit() {
                             </div>
                         </form>
                     </div>
+
+                    <AccesosRapidosForm elegidos={accesosRapidos} porDefecto={accesosRapidosPorDefecto} />
                 </div>
             </div>
         </AuthenticatedLayout>

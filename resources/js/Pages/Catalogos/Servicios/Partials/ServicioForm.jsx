@@ -91,6 +91,46 @@ function ListaConAlta({ opciones, seleccion, onToggle, onAdd, onEditItem, etique
     );
 }
 
+/** Normas elegidas, en el orden en que se imprimen en la hoja de resultados. */
+function OrdenNormas({ normas, seleccion, onChange }) {
+    if (seleccion.length < 2) return null;
+
+    const porId = Object.fromEntries(normas.map((n) => [n.id, n]));
+    function mover(i, paso) {
+        const nueva = [...seleccion];
+        [nueva[i], nueva[i + paso]] = [nueva[i + paso], nueva[i]];
+        onChange(nueva);
+    }
+
+    const boton = 'rounded p-1 text-gray-500 transition hover:bg-indigo-50 hover:text-indigo-700 disabled:invisible';
+
+    return (
+        <div className="mt-3">
+            <p className="mb-1 text-xs font-medium text-gray-600">Orden de impresión</p>
+            <ol className="divide-y divide-gray-100 rounded-md border border-gray-300">
+                {seleccion.map((id, i) => (
+                    <li key={id} className="flex items-center gap-2 px-2 py-1 text-sm text-gray-700">
+                        <span className="w-5 shrink-0 text-right text-xs text-gray-400">{i + 1}.</span>
+                        <span className="min-w-0 flex-1 truncate">{porId[id]?.nombre}</span>
+                        <button type="button" className={boton} disabled={i === 0} onClick={() => mover(i, -1)} title="Subir">
+                            <span className="sr-only">{`Subir ${porId[id]?.nombre}`}</span>
+                            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" aria-hidden="true">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5" />
+                            </svg>
+                        </button>
+                        <button type="button" className={boton} disabled={i === seleccion.length - 1} onClick={() => mover(i, 1)} title="Bajar">
+                            <span className="sr-only">{`Bajar ${porId[id]?.nombre}`}</span>
+                            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" aria-hidden="true">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                            </svg>
+                        </button>
+                    </li>
+                ))}
+            </ol>
+        </div>
+    );
+}
+
 /**
  * Formulario compartido por el alta y la edición de un análisis (Servicio).
  */
@@ -286,15 +326,18 @@ export default function ServicioForm({ data, setData, errors, processing, onSubm
 
                 <Fila etiqueta="Normas" error={errors.normas} alinearArriba>
                     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                        <ListaConAlta
-                            opciones={catalogos.normas}
-                            seleccion={data.normas}
-                            onToggle={(id) => toggle('normas', id)}
-                            onAdd={() => abrirAlta('norma')}
-                            onEditItem={(norma) => abrirAlta('norma', norma)}
-                            etiqueta="norma"
-                            vacio="No hay normas registradas."
-                        />
+                        <div>
+                            <ListaConAlta
+                                opciones={catalogos.normas}
+                                seleccion={data.normas}
+                                onToggle={(id) => toggle('normas', id)}
+                                onAdd={() => abrirAlta('norma')}
+                                onEditItem={(norma) => abrirAlta('norma', norma)}
+                                etiqueta="norma"
+                                vacio="No hay normas registradas."
+                            />
+                            <OrdenNormas normas={catalogos.normas} seleccion={data.normas} onChange={(normas) => setData('normas', normas)} />
+                        </div>
                         <div className="space-y-3 pt-1">
                             <label className="flex items-center gap-2 text-sm text-gray-700">
                                 <Checkbox checked={data.compuesto} onChange={(e) => setData('compuesto', e.target.checked)} />

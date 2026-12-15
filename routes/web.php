@@ -29,6 +29,8 @@ use App\Http\Controllers\ServiciosController;
 use App\Http\Controllers\TiposMuestraController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\ValidacionResultadoController;
+use App\Support\AccesosRapidos;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -39,8 +41,10 @@ Route::get('/', function () {
         : redirect()->route('login');
 });
 
-Route::get('/dashboard', function () {
-    return Inertia::render('Dashboard');
+Route::get('/dashboard', function (Request $request) {
+    return Inertia::render('Dashboard', [
+        'accesosRapidos' => AccesosRapidos::elegidos($request->user()),
+    ]);
 })->middleware(['auth', 'verified'])->name('dashboard');
 
 // Pública: la consulta la página de validación del QR de la hoja de
@@ -60,6 +64,7 @@ Route::middleware('auth')->group(function () {
     Route::get('seguridad/datos-personales', [DatosPersonalesController::class, 'edit'])->name('datos-personales.edit');
     Route::put('seguridad/datos-personales', [DatosPersonalesController::class, 'update'])->name('datos-personales.update');
     Route::put('seguridad/datos-personales/contrasena', [DatosPersonalesController::class, 'updatePassword'])->name('datos-personales.update-password');
+    Route::put('seguridad/datos-personales/accesos-rapidos', [DatosPersonalesController::class, 'updateAccesosRapidos'])->name('datos-personales.update-accesos-rapidos');
 
     Route::resource('users', UserController::class);
     Route::patch('users/{user}/borrar-contrasena', [UserController::class, 'borrarContrasena'])

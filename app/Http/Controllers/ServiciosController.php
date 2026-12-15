@@ -137,7 +137,7 @@ class ServiciosController extends Controller
         return Inertia::render('Catalogos/Servicios/Show', [
             'servicio' => $servicio->load([
                 'area:id,nombre', 'metodo:id,nombre', 'categoria:id,nombre', 'analista:id,nombre',
-                'normas' => fn ($q) => $q->orderBy('nombre'),
+                'normas',
                 'tiposMuestra' => fn ($q) => $q->orderBy('nombre'),
                 'productos' => fn ($q) => $q->orderBy('nombre'),
             ]),
@@ -328,7 +328,11 @@ class ServiciosController extends Controller
 
     private function sincronizar(Servicio $servicio, array $datos): void
     {
-        $servicio->normas()->sync($datos['normas'] ?? []);
+        // El orden de la lista es el orden de impresión.
+        $servicio->normas()->sync(collect($datos['normas'] ?? [])
+            ->values()
+            ->mapWithKeys(fn ($id, $i) => [$id => ['orden' => $i + 1]])
+            ->all());
         $servicio->tiposMuestra()->sync($datos['tipos_muestra'] ?? []);
     }
 
@@ -349,7 +353,7 @@ class ServiciosController extends Controller
             'activo' => ['boolean'],
             'normas' => ['array'],
             // Una norma inactiva sólo se acepta si el análisis ya la tenía asignada.
-            'normas.*' => ['integer', Rule::exists('normas', 'id')->where(fn ($query) => $query
+            'normas.*' => ['integer', 'distinct', Rule::exists('normas', 'id')->where(fn ($query) => $query
                 ->where('activo', true)
                 ->when($servicio, fn ($query) => $query->orWhereIn('id', $servicio->normas()->pluck('normas.id'))))],
             'tipos_muestra' => ['array'],

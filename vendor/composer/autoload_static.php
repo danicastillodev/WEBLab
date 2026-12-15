@@ -597,6 +597,7 @@ class ComposerStaticInitc11f150be0732951857d8d4830647cd5
         'App\\Models\\UserPermisoGranular' => __DIR__ . '/../..' . '/app/Models/UserPermisoGranular.php',
         'App\\Models\\UserPermission' => __DIR__ . '/../..' . '/app/Models/UserPermission.php',
         'App\\Providers\\AppServiceProvider' => __DIR__ . '/../..' . '/app/Providers/AppServiceProvider.php',
+        'App\\Support\\AccesosRapidos' => __DIR__ . '/../..' . '/app/Support/AccesosRapidos.php',
         'App\\Support\\ImporteConLetra' => __DIR__ . '/../..' . '/app/Support/ImporteConLetra.php',
         'App\\Support\\ListadoHistoriasClinicas' => __DIR__ . '/../..' . '/app/Support/ListadoHistoriasClinicas.php',
         'App\\Support\\Permisos' => __DIR__ . '/../..' . '/app/Support/Permisos.php',

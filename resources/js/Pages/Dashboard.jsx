@@ -2,10 +2,8 @@ import ApplicationLogo from '@/Components/ApplicationLogo';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { useMemo } from 'react';
-import {
-    ArrowRightIcon, BanknotesIcon, ClipboardDocumentListIcon, DocumentPlusIcon,
-    IdentificationIcon, LightBulbIcon, UserIcon,
-} from '@heroicons/react/24/outline';
+import { accesosElegidos, COLORES } from '@/utils/accesosRapidos';
+import { ArrowRightIcon, Cog6ToothIcon, LightBulbIcon } from '@heroicons/react/24/outline';
 
 const mensajes = [
     '🐄 Las vacas tienen casi 360° de visión panorámica, pero un punto ciego justo al frente.',
@@ -42,25 +40,15 @@ function saludo() {
     return 'Buenas noches';
 }
 
-// Colores de las tarjetas de acceso rápido (clases completas para Tailwind).
-const ESTILOS = {
-    sky:     { ficha: 'bg-sky-100 text-sky-600 group-hover:bg-sky-500',             borde: 'hover:border-sky-300',     flecha: 'group-hover:text-sky-500' },
-    indigo:  { ficha: 'bg-indigo-100 text-indigo-600 group-hover:bg-indigo-500',    borde: 'hover:border-indigo-300',  flecha: 'group-hover:text-indigo-500' },
-    amber:   { ficha: 'bg-amber-100 text-amber-600 group-hover:bg-amber-500',       borde: 'hover:border-amber-300',   flecha: 'group-hover:text-amber-500' },
-    teal:    { ficha: 'bg-teal-100 text-teal-600 group-hover:bg-teal-500',          borde: 'hover:border-teal-300',    flecha: 'group-hover:text-teal-500' },
-    emerald: { ficha: 'bg-emerald-100 text-emerald-600 group-hover:bg-emerald-500', borde: 'hover:border-emerald-300', flecha: 'group-hover:text-emerald-500' },
-    rose:    { ficha: 'bg-rose-100 text-rose-600 group-hover:bg-rose-500',          borde: 'hover:border-rose-300',    flecha: 'group-hover:text-rose-500' },
-};
-
 function AccesoRapido({ titulo, descripcion, href, icono: Icono, color, retardo }) {
-    const e = ESTILOS[color];
+    const e = COLORES[color] ?? COLORES.indigo;
     return (
         <Link
             href={href}
             style={{ animationDelay: `${retardo}ms` }}
             className={`group flex items-start gap-4 rounded-xl border border-gray-200/80 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 motion-safe:animate-aparecer ${e.borde}`}
         >
-            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition duration-200 group-hover:text-white ${e.ficha}`}>
+            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition duration-200 group-hover:text-white ${e.ficha} ${e.fichaHover}`}>
                 <Icono className="h-6 w-6" aria-hidden="true" />
             </span>
             <span className="min-w-0 flex-1">
@@ -72,22 +60,12 @@ function AccesoRapido({ titulo, descripcion, href, icono: Icono, color, retardo 
     );
 }
 
-export default function Dashboard() {
+export default function Dashboard({ accesosRapidos }) {
     const { auth } = usePage().props;
     const mensaje = useMemo(() => getMensajeDelaSesion(), []);
 
-    const puedeVer = (modulo) => !!auth.permisos?.[modulo]?.ver;
-    const puedeCrear = (modulo) => !!auth.permisos?.[modulo]?.crear;
-    const puedeGranular = (clave) => !!auth.permisosGranulares?.[clave];
-
-    // Mismos permisos que las opciones equivalentes del menú lateral.
-    const accesos = [
-        { titulo: 'Nueva historia clínica', descripcion: 'Registra un caso y sus muestras.', ruta: 'historias-clinicas.create', icono: DocumentPlusIcon, color: 'sky', visible: puedeVer('historias-clinicas') && puedeCrear('historias-clinicas') },
-        { titulo: 'Historias clínicas', descripcion: 'Consulta y da seguimiento a los casos.', ruta: 'historias-clinicas.index', icono: ClipboardDocumentListIcon, color: 'indigo', visible: puedeVer('historias-clinicas') },
-        { titulo: 'Nueva nota de pago', descripcion: 'Cobra los análisis de un caso.', ruta: 'notas-pago.create', icono: BanknotesIcon, color: 'amber', visible: puedeGranular('facturacion.agregar_facturas') },
-        { titulo: 'Propietarios', descripcion: 'Catálogo de propietarios y explotaciones.', ruta: 'propietarios.index', icono: UserIcon, color: 'teal', visible: puedeVer('propietarios') },
-        { titulo: 'Datos personales', descripcion: 'Actualiza tu información de contacto.', ruta: 'datos-personales.edit', icono: IdentificationIcon, color: 'rose', visible: true },
-    ].filter((a) => a.visible);
+    // Los que eligió el usuario en Datos personales y sus permisos le dejan usar.
+    const accesos = accesosElegidos(auth, accesosRapidos);
 
     return (
         <AuthenticatedLayout>
@@ -123,16 +101,32 @@ export default function Dashboard() {
                 </div>
 
                 {/* Accesos rápidos */}
-                {accesos.length > 0 && (
-                    <section className="mt-8">
-                        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-gray-500">Accesos rápidos</h2>
+                <section className="mt-8">
+                    <div className="mb-4 flex items-center justify-between gap-3">
+                        <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-500">Accesos rápidos</h2>
+                        <Link
+                            href={`${route('datos-personales.edit')}#accesos-rapidos`}
+                            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-gray-500 transition hover:bg-white hover:text-indigo-600"
+                        >
+                            <Cog6ToothIcon className="h-4 w-4" aria-hidden="true" />
+                            Personalizar
+                        </Link>
+                    </div>
+                    {accesos.length > 0 ? (
                         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                             {accesos.map((a, i) => (
-                                <AccesoRapido key={a.ruta} {...a} href={route(a.ruta)} retardo={80 + i * 60} />
+                                <AccesoRapido key={a.clave} {...a} href={route(a.ruta)} retardo={80 + i * 60} />
                             ))}
                         </div>
-                    </section>
-                )}
+                    ) : (
+                        <p className="rounded-xl border border-dashed border-gray-300 bg-white/60 px-4 py-6 text-center text-sm text-gray-500">
+                            No tienes accesos rápidos. Puedes elegirlos en{' '}
+                            <Link href={`${route('datos-personales.edit')}#accesos-rapidos`} className="font-medium text-indigo-600 underline hover:text-indigo-700">
+                                Datos personales
+                            </Link>.
+                        </p>
+                    )}
+                </section>
             </div>
         </AuthenticatedLayout>
     );

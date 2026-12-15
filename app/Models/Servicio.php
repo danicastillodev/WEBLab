@@ -75,9 +75,10 @@ class Servicio extends Model
         return $this->belongsTo(Analista::class);
     }
 
+    /** Normas del análisis, en el orden en que se imprimen en la hoja de resultados. */
     public function normas(): BelongsToMany
     {
-        return $this->belongsToMany(Norma::class);
+        return $this->belongsToMany(Norma::class)->withPivot('orden')->orderByPivot('orden');
     }
 
     public function tiposMuestra(): BelongsToMany

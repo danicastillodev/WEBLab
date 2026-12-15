@@ -112,6 +112,7 @@ return array(
     'App\\Models\\UserPermisoGranular' => $baseDir . '/app/Models/UserPermisoGranular.php',
     'App\\Models\\UserPermission' => $baseDir . '/app/Models/UserPermission.php',
     'App\\Providers\\AppServiceProvider' => $baseDir . '/app/Providers/AppServiceProvider.php',
+    'App\\Support\\AccesosRapidos' => $baseDir . '/app/Support/AccesosRapidos.php',
     'App\\Support\\ImporteConLetra' => $baseDir . '/app/Support/ImporteConLetra.php',
     'App\\Support\\ListadoHistoriasClinicas' => $baseDir . '/app/Support/ListadoHistoriasClinicas.php',
     'App\\Support\\Permisos' => $baseDir . '/app/Support/Permisos.php',
