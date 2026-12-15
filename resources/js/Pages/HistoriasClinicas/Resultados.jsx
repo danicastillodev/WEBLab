@@ -45,11 +45,12 @@ const ESTILOS = `
         gap: 4mm;
     }
 
-    .reporte-logo { width: 28mm; height: auto; }
+    .reporte-logo { width: 32mm; height: auto; }
 
     .reporte-razon {
-        font-size: 15pt;
-        white-space: nowrap;
+        font-size: 18pt;
+        line-height: 1.15;
+        text-wrap: balance;
         font-style: italic;
         color: #1e3a8a;
         text-align: center;
@@ -58,7 +59,8 @@ const ESTILOS = `
     .reporte-laboratorio {
         font-weight: bold;
         text-align: center;
-        font-size: 8pt;
+        font-size: 11pt;
+        margin-top: 1mm;
     }
 
     .reporte-titulo {
@@ -71,7 +73,7 @@ const ESTILOS = `
         font-weight: bold;
     }
 
-    .reporte-titulo span:nth-child(2) { font-size: 9pt; }
+    .reporte-titulo span:nth-child(2) { font-size: 12pt; }
 
     .reporte-caja {
         border: 1px solid #000;
@@ -332,6 +334,14 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
                 <div className="reporte-fila" style={{ marginTop: '2mm' }}>
                     <Dato etiqueta="Método">{servicio.metodo?.nombre}</Dato>
                 </div>
+                <div className="reporte-fila" style={{ marginTop: '2mm' }}>
+                    <div style={{ flex: 2 }}>
+                        <Dato etiqueta="Explotación">{lugarExplotacion}</Dato>
+                        <Dato etiqueta="Función Zootécnica">{historia.funcionZootecnica?.nombre}</Dato>
+                        {medicoMuestra && <Dato etiqueta="Médico de muestra">{medicoMuestra}</Dato>}
+                    </div>
+                    <Dato etiqueta="Cantidad de Animales">{historia.animales_explotacion ?? 'N/R'}</Dato>
+                </div>
             </div>
 
             {(servicio.normas ?? []).length > 0 && (
@@ -369,17 +379,6 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
 
             <div className="reporte-caja">
                 <Dato etiqueta="Comentarios">{muestra.notas}</Dato>
-            </div>
-
-            <div className="reporte-caja">
-                <div className="reporte-fila">
-                    <div style={{ flex: 2 }}>
-                        <Dato etiqueta="Explotación">{lugarExplotacion}</Dato>
-                        <Dato etiqueta="Función Zootécnica">{historia.funcionZootecnica?.nombre}</Dato>
-                        {medicoMuestra && <Dato etiqueta="Médico de muestra">{medicoMuestra}</Dato>}
-                    </div>
-                    <Dato etiqueta="Cantidad de Animales">{historia.animales_explotacion ?? 'N/R'}</Dato>
-                </div>
             </div>
 
             <div className="reporte-pie">
