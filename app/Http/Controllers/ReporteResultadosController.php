@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Diagnosticos\Bloques\InformacionAdicional;
 use App\Models\DatosGeneral;
 use App\Models\Diagnostico;
 use App\Models\HistoriaClinica;
@@ -9,8 +10,10 @@ use App\Models\Muestra;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Hoja de resultados (formato F070) de una historia clínica. Se imprime por
@@ -117,6 +120,7 @@ class ReporteResultadosController extends Controller
             'firmaAnalista' => $this->firmaAnalista($muestra),
             'usuario' => $request->user()->username ?? $request->user()->name,
             'fechaImpresion' => now()->format('d/m/Y H:i'),
+            'anexos' => $this->anexos($historiaClinica, $muestra),
             'puedeImprimir' => $request->user()->tienePermisoGranular(self::PERMISO_IMPRIMIR),
             'puedeReimprimir' => $request->user()->tienePermisoGranular(self::PERMISO_REIMPRIMIR),
         ]);
@@ -175,6 +179,46 @@ class ReporteResultadosController extends Controller
             ?? $muestra->diagnostico->creadoPor;
 
         return $firmante ? trim("{$firmante->titulo} {$firmante->name}") : null;
+    }
+
+    /**
+     * Archivo anexo de la hoja (ver anexos()), con el mismo acceso que la
+     * vista previa: quien imprime la hoja no siempre puede abrir la captura.
+     */
+    public function anexo(HistoriaClinica $historiaClinica, Muestra $muestra, string $archivo): StreamedResponse
+    {
+        $this->asegurarEmitido($historiaClinica, $muestra);
+        abort_unless((bool) $muestra->servicio?->imprimeAnexos(), 404);
+
+        $registro = collect((new InformacionAdicional)->archivos($muestra->diagnostico))->firstWhere('id', $archivo);
+        abort_unless($registro && Storage::disk(InformacionAdicional::DISCO)->exists($registro['ruta']), 404);
+
+        return Storage::disk(InformacionAdicional::DISCO)->response($registro['ruta'], $registro['nombre'], [], 'inline');
+    }
+
+    /**
+     * Archivos de la información adicional que se imprimen tras la hoja (sólo
+     * en el antibiograma). Las imágenes y los PDF se imprimen; los demás
+     * (Word, Excel...) sólo se mencionan en la hoja.
+     *
+     * @return list<array{id: string, nombre: string, tipo: string, url: string}>
+     */
+    private function anexos(HistoriaClinica $historiaClinica, Muestra $muestra): array
+    {
+        if (! $muestra->servicio?->imprimeAnexos()) {
+            return [];
+        }
+
+        return array_map(fn (array $archivo) => [
+            'id' => $archivo['id'],
+            'nombre' => $archivo['nombre'],
+            'tipo' => match (strtolower(pathinfo($archivo['nombre'], PATHINFO_EXTENSION))) {
+                'jpg', 'jpeg', 'png' => 'imagen',
+                'pdf' => 'pdf',
+                default => 'otro',
+            },
+            'url' => route('historias-clinicas.anexo-resultado', [$historiaClinica, $muestra, $archivo['id']]),
+        ], (new InformacionAdicional)->archivos($muestra->diagnostico));
     }
 
     /** Sólo tienen hoja los análisis emitidos de la propia historia. */

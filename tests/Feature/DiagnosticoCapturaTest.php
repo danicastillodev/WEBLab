@@ -667,7 +667,7 @@ class DiagnosticoCapturaTest extends TestCase
         $esperados = [
             'pcr' => ['generador_muestras'],
             'patologia' => ['observaciones', 'informacion_adicional'],
-            'bacteriologia' => ['aislamientos', 'antibiograma', 'observaciones', 'informacion_adicional'],
+            'bacteriologia' => ['observaciones', 'informacion_adicional'],
             'virologia' => ['aislamiento_viral', 'titulos_hi', 'observaciones'],
             'toxicologia' => ['beta_agonistas', 'observaciones'],
             'tuberculosis' => ['generador_tuberculosis', 'observaciones'],
@@ -709,49 +709,6 @@ class DiagnosticoCapturaTest extends TestCase
             ->assertSessionHasErrors('resultado');
 
         $this->assertNull($muestra->fresh()->diagnostico);
-    }
-
-    public function test_bacteriologia_guarda_aislamientos_y_antibiograma(): void
-    {
-        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Bacteriologia]);
-        $muestra = $this->analisis();
-        $user = $this->analista();
-
-        $this->actingAs($user)
-            ->put(route('diagnosticos.guardar', $muestra), $this->datos([
-                'extras' => [
-                    'aislamientos' => ['filas' => [['muestra' => 'PULMÓN', 'microorganismo' => 'Pasteurella multocida']]],
-                    'antibiograma' => [
-                        'microorganismo' => 'Pasteurella multocida',
-                        'filas' => [
-                            ['antibiotico' => 'Enrofloxacina', 'halo' => '24', 'interpretacion' => 'S'],
-                            ['antibiotico' => 'Ampicilina', 'halo' => '', 'interpretacion' => 'R'],
-                        ],
-                    ],
-                ],
-            ]))
-            ->assertSessionHasNoErrors();
-
-        $extras = $muestra->fresh()->diagnostico->extras;
-        $this->assertSame('Pasteurella multocida', $extras['aislamientos']['filas'][0]['microorganismo']);
-        $this->assertSame(24, $extras['antibiograma']['filas'][0]['halo']);
-        $this->assertNull($extras['antibiograma']['filas'][1]['halo']);
-
-        $this->actingAs($user)->get(route('diagnosticos.edit', $muestra))
-            ->assertInertia(fn ($page) => $page
-                ->where('perfil.bloques.1.clave', 'antibiograma')
-                ->where('perfil.bloques.1.valor.filas.1.interpretacion', 'R'));
-    }
-
-    public function test_el_antibiograma_valida_la_interpretacion_y_pide_el_microorganismo(): void
-    {
-        $this->area->update(['perfil_diagnostico' => PerfilDiagnostico::Bacteriologia]);
-
-        $this->actingAs($this->analista())
-            ->put(route('diagnosticos.guardar', $this->analisis()), $this->datos([
-                'extras' => ['antibiograma' => ['microorganismo' => '', 'filas' => [['antibiotico' => 'Tetraciclina', 'interpretacion' => 'X']]]],
-            ]))
-            ->assertSessionHasErrors(['extras.antibiograma.microorganismo', 'extras.antibiograma.filas.0.interpretacion']);
     }
 
     public function test_virologia_guarda_aislamiento_y_titulos_validos(): void

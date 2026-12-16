@@ -204,7 +204,7 @@ export default function Show({ historia }) {
                                             )}
                                         </dl>
                                         {['en_proceso', 'emitido'].includes(muestra.diagnostico?.estado) && (
-                                            <ResumenDiagnostico diagnostico={muestra.diagnostico} />
+                                            <ResumenDiagnostico diagnostico={muestra.diagnostico} servicio={muestra.servicio} />
                                         )}
                                     </div>
                                 ))}

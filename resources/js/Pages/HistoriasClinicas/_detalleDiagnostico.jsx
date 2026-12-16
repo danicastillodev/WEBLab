@@ -5,7 +5,6 @@ import { formatTitulo, mediaGeometrica } from '../Diagnosticos/Bloques/_titulos'
  * imprimen en la hoja de resultados, debajo del texto del resultado.
  */
 
-const INTERPRETACION = { S: 'SENSIBLE', I: 'INTERMEDIO', R: 'RESISTENTE' };
 const CRECIMIENTO = { con_crecimiento: 'CON CRECIMIENTO', sin_crecimiento: 'SIN CRECIMIENTO', contaminado: 'CONTAMINADO' };
 const BIOQUIMICAS = {
     niacina: 'NIACINA',
@@ -44,28 +43,13 @@ function Tabla({ encabezados, filas }) {
 export default function DetalleDiagnostico({ extras }) {
     if (!extras) return null;
     const {
-        aislamientos, antibiograma, aislamiento_viral: viral, titulos_hi: titulos,
+        aislamiento_viral: viral, titulos_hi: titulos,
         beta_agonistas: beta, cultivo_micobacterias: cultivo, eliminacion,
     } = extras;
     const media = titulos?.filas?.length ? mediaGeometrica(titulos.filas) : null;
 
     return (
         <>
-            {aislamientos?.filas?.length > 0 && (
-                <Seccion titulo="Aislamientos">
-                    <Tabla encabezados={['Muestra', 'Microorganismo aislado']}
-                        filas={aislamientos.filas.map((f) => [mayus(f.muestra), <i key="m">{f.microorganismo}</i>])} />
-                </Seccion>
-            )}
-
-            {antibiograma?.filas?.length > 0 && (
-                <Seccion titulo="Antibiograma (Kirby-Bauer)">
-                    {antibiograma.microorganismo && <p>MICROORGANISMO: <i>{antibiograma.microorganismo}</i></p>}
-                    <Tabla encabezados={['Antibiótico', 'Halo (mm)', 'Interpretación']}
-                        filas={antibiograma.filas.map((f) => [mayus(f.antibiotico), f.halo ?? '—', INTERPRETACION[f.interpretacion]])} />
-                </Seccion>
-            )}
-
             {viral && (viral.pases || viral.hemoaglutinacion || viral.virus) && (
                 <Seccion titulo="Aislamiento en embrión de pollo">
                     <p>
