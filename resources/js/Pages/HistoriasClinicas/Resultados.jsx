@@ -352,11 +352,11 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
                     <Dato etiqueta="Sexo">{historia.sexo}</Dato>
                     <Dato etiqueta="Edad">{edad(historia)}</Dato>
                 </div>
-                 <div className="reporte-fila" style={{ marginTop: '2mm' }}>
-                    <div style={{ flex: 2 }}>
-                        <Dato etiqueta="Explotación">{lugarExplotacion}</Dato>
-                        <Dato etiqueta="Función Zootécnica">{historia.funcionZootecnica?.nombre}</Dato>
-                    </div>
+                <div style={{ marginTop: '2mm' }}>
+                    <Dato etiqueta="Explotación">{lugarExplotacion}</Dato>
+                </div>
+                <div className="reporte-fila reporte-fila-continua">
+                    <Dato etiqueta="Función Zootécnica">{historia.funcionZootecnica?.nombre}</Dato>
                     <Dato etiqueta="Cantidad de Animales">{historia.animales_explotacion ?? 'N/R'}</Dato>
                 </div>
                 <div className="reporte-fila" style={{ marginTop: '1mm' }}>
