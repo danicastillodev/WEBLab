@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\BuscaEnCatalogo;
 use App\Http\Controllers\Concerns\EliminaSinAsociaciones;
 use App\Http\Controllers\Concerns\ImprimeCatalogo;
 use App\Models\Norma;
+use App\Support\TextoConFormato;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -47,7 +48,7 @@ class NormasController extends Controller
             $this->listado($filtros),
             [
                 'Nombre' => fn (Norma $r) => $r->nombre,
-                'Descripción' => fn (Norma $r) => $r->descripcion,
+                'Descripción' => fn (Norma $r) => TextoConFormato::textoPlano($r->descripcion),
                 'Análisis' => fn (Norma $r) => $r->servicios_count,
                 'Status' => fn (Norma $r) => $r->activo ? 'Activa' : 'Inactiva',
             ],
@@ -141,7 +142,7 @@ class NormasController extends Controller
 
         return $request->validate([
             'nombre' => ['required', 'string', 'max:150', Rule::unique('normas', 'nombre')->ignore($norma)],
-            'descripcion' => ['nullable', 'string', 'max:2000'],
+            'descripcion' => ['nullable', 'string', 'max:5000'],
             'activo' => ['boolean'],
         ]);
     }

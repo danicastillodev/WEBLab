@@ -116,6 +116,21 @@ class HistoriaClinicaTipoMuestraTest extends TestCase
         $this->assertDatabaseHas('historias_clinicas', ['medico_muestra' => 'MVZ Juan López']);
     }
 
+    public function test_la_edad_se_puede_capturar_en_semanas(): void
+    {
+        $servicio = Servicio::create(['clave' => 'COPRO', 'descripcion' => 'Coprológico', 'activo' => true]);
+        $datos = $this->datosHistoria(['servicio_id' => $servicio->id]);
+
+        $this->actingAs($this->admin())
+            ->post(route('historias-clinicas.store'), [...$datos, 'edad_unidad' => 'Semanas', 'edad_valor' => 6])
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('historias_clinicas', ['edad_unidad' => 'Semanas', 'edad_valor' => 6]);
+
+        $this->actingAs($this->admin())
+            ->post(route('historias-clinicas.store'), [...$datos, 'edad_unidad' => 'Quincenas', 'edad_valor' => 2])
+            ->assertSessionHasErrors('edad_unidad');
+    }
+
     public function test_otros_analisis_no_requieren_medico_de_muestra(): void
     {
         $servicio = Servicio::create(['clave' => 'PCR03', 'descripcion' => 'INFLUENZA PORCINA PCR', 'activo' => true]);

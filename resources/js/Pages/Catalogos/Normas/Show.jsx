@@ -17,7 +17,9 @@ export default function Show({ norma, asociaciones, bloqueos_eliminar }) {
                 <>
                     <Dato etiqueta="Nombre">{norma.nombre}</Dato>
                     <Dato etiqueta="Status"><EstadoActivo activo={norma.activo} femenino /></Dato>
-                    <Dato etiqueta="Descripción (leyenda del reporte)" ancho>{norma.descripcion}</Dato>
+                    <Dato etiqueta="Descripción (leyenda del reporte)" ancho>
+                        {norma.descripcion && <span dangerouslySetInnerHTML={{ __html: norma.descripcion }} />}
+                    </Dato>
                 </>
             }
         >

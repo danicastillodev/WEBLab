@@ -42,7 +42,7 @@ export function SeccionLista({ titulo, elementos = [], render, vacio = 'Sin regi
 
 /**
  * Pantalla "Ver" de un registro de catálogo: ficha con sus datos, cuántos
- * registros lo usan y los botones Modificar / Eliminar. Eliminar se deshabilita
+ * registros lo usan y los botones Editar / Eliminar. Eliminar se deshabilita
  * si tiene asociaciones.
  */
 export default function DetalleCatalogo({
@@ -81,7 +81,7 @@ export default function DetalleCatalogo({
                                 href={editarHref}
                                 className="inline-flex items-center gap-1.5 rounded-md bg-brand px-4 py-2 text-sm text-white hover:bg-brand-hover"
                             >
-                                <PencilSquareIcon className="h-4 w-4" /> Modificar
+                                <PencilSquareIcon className="h-4 w-4" /> Editar
                             </Link>
                         )}
                         {eliminarHref && permisos.eliminar && (

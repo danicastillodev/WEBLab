@@ -288,7 +288,7 @@ class ServiciosController extends Controller
     private function reglasDescripcion(string $catalogo): array
     {
         return $catalogo === 'norma'
-            ? ['descripcion' => ['nullable', 'string', 'max:2000']]
+            ? ['descripcion' => ['nullable', 'string', 'max:5000']]
             : [];
     }
 

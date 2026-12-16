@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Diagnostico;
 use App\Models\Direccion;
 use App\Models\Especie;
 use App\Models\Estado;
@@ -153,6 +154,71 @@ class HistoriaClinicaEdicionTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertSame('2026-10-20 14:35:12', $historia->fresh()->getRawOriginal('fecha_recepcion'));
+    }
+
+    /**
+     * Cambiar un dato de la historia (p. ej. la explotación) no debe borrar
+     * los análisis ni, en cascada, sus diagnósticos ya emitidos.
+     */
+    public function test_editar_la_explotacion_conserva_los_diagnosticos_emitidos(): void
+    {
+        $historia = $this->historia();
+        $muestra = $historia->muestras()->firstOrFail();
+        $diagnostico = Diagnostico::create(['muestra_id' => $muestra->id, 'estado' => Diagnostico::ESTADO_EMITIDO]);
+        $otra = Explotacion::create(['propietario_id' => $historia->propietario_id, 'nombre' => 'Rancho Dos']);
+
+        $this->actingAs($this->admin)
+            ->put(route('historias-clinicas.update', $historia), $this->datos([
+                'explotacion_id' => $otra->id,
+                'muestras' => [['id' => $muestra->id, 'servicio_id' => $this->copro->id, 'cantidad' => 2]],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($otra->id, $historia->fresh()->explotacion_id);
+        $this->assertModelExists($diagnostico);
+        $this->assertSame(2, $muestra->fresh()->cantidad);
+
+        $this->actingAs($this->admin)
+            ->get(route('historias-clinicas.index', ['estado' => HistoriaClinica::ESTADO_CONCLUIDA]))
+            ->assertOk();
+        $this->assertTrue(HistoriaClinica::whereKey($historia->id)
+            ->withExists(['muestras as tiene_resultados' => fn ($q) => $q
+                ->whereHas('diagnostico', fn ($d) => $d->where('estado', Diagnostico::ESTADO_EMITIDO))])
+            ->first()->tiene_resultados);
+    }
+
+    public function test_un_analisis_con_diagnostico_no_se_puede_quitar_ni_cambiar(): void
+    {
+        $historia = $this->historia();
+        $muestra = $historia->muestras()->firstOrFail();
+        Diagnostico::create(['muestra_id' => $muestra->id, 'estado' => Diagnostico::ESTADO_EMITIDO]);
+
+        $this->actingAs($this->admin)
+            ->put(route('historias-clinicas.update', $historia), $this->datos([
+                'muestras' => [['servicio_id' => $this->hemograma->id, 'cantidad' => 1]],
+            ]))
+            ->assertSessionHasErrors('muestras');
+
+        $this->actingAs($this->admin)
+            ->put(route('historias-clinicas.update', $historia), $this->datos([
+                'muestras' => [['id' => $muestra->id, 'servicio_id' => $this->hemograma->id, 'cantidad' => 1]],
+            ]))
+            ->assertSessionHasErrors('muestras.0.servicio_id');
+
+        $this->assertModelExists($muestra);
+        $this->assertSame(1, $muestra->diagnostico()->count());
+    }
+
+    public function test_no_acepta_ids_de_analisis_de_otra_historia(): void
+    {
+        $ajena = $this->historia()->muestras()->firstOrFail();
+        $historia = $this->historia();
+
+        $this->actingAs($this->admin)
+            ->put(route('historias-clinicas.update', $historia), $this->datos([
+                'muestras' => [['id' => $ajena->id, 'servicio_id' => $this->copro->id, 'cantidad' => 1]],
+            ]))
+            ->assertSessionHasErrors('muestras.0.id');
     }
 
     public function test_una_historia_cancelada_no_se_puede_editar(): void

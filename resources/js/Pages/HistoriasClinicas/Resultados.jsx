@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import axios from 'axios';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import DetalleDiagnostico from './_detalleDiagnostico';
 import SinPermisoImprimir, { MENSAJE_SIN_PERMISO } from '@/Components/SinPermisoImprimir';
@@ -50,7 +50,7 @@ const ESTILOS = `
     .reporte-razon {
         font-size: 18pt;
         line-height: 1.15;
-        text-wrap: balance;
+        white-space: nowrap;
         font-style: italic;
         color: #1e3a8a;
         text-align: center;
@@ -108,7 +108,6 @@ const ESTILOS = `
     .reporte-normas {
         margin-top: 2mm;
         font-size: 7.5pt;
-        text-transform: uppercase;
         text-align: justify;
     }
 
@@ -180,11 +179,12 @@ const ESTILOS = `
         flex-direction: column;
         align-items: center;
         gap: 1mm;
-        font-size: 6pt;
+        margin-top: 6mm;
+        font-size: 6.5pt;
         text-align: center;
     }
 
-    .reporte-qr svg { width: 20mm; height: 20mm; }
+    .reporte-qr svg { width: 26mm; height: 26mm; }
 
     .reporte-pie-datos {
         display: grid;
@@ -257,6 +257,31 @@ function Resultado({ diagnostico }) {
     );
 }
 
+const RAZON_MAXIMO_PT = 22;
+
+/**
+ * Razón social en una sola línea, con la letra más grande que cabe junto al
+ * logo (hasta RAZON_MAXIMO_PT). La hoja mide lo mismo en pantalla y en papel,
+ * así que el tamaño calculado aquí es el que se imprime.
+ */
+function RazonSocial({ texto }) {
+    const ref = useRef(null);
+
+    useLayoutEffect(() => {
+        const ajustar = () => {
+            const el = ref.current;
+            if (!el) return;
+            el.style.fontSize = `${RAZON_MAXIMO_PT}pt`;
+            const proporcion = el.clientWidth / el.scrollWidth;
+            if (proporcion < 1) el.style.fontSize = `${Math.floor(RAZON_MAXIMO_PT * proporcion * 10) / 10}pt`;
+        };
+        ajustar();
+        document.fonts?.ready.then(ajustar);
+    }, [texto]);
+
+    return <p ref={ref} className="reporte-razon">{texto}</p>;
+}
+
 function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fechaImpresion, impresiones, firmaAnalista }) {
     const diagnostico = muestra.diagnostico;
     const medicoMuestra = historia.medico_muestra;
@@ -289,8 +314,8 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
         <div className="reporte">
             <div className="reporte-encabezado">
                 <img src="/images/logo.png" alt="Logo" className="reporte-logo" />
-                <div style={{ flex: 1 }}>
-                    <p className="reporte-razon">{laboratorio?.razon_social}</p>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                    <RazonSocial texto={laboratorio?.razon_social} />
                     <p className="reporte-laboratorio">{laboratorio?.nombre_laboratorio}</p>
                 </div>
             </div>
@@ -327,6 +352,13 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
                     <Dato etiqueta="Sexo">{historia.sexo}</Dato>
                     <Dato etiqueta="Edad">{edad(historia)}</Dato>
                 </div>
+                 <div className="reporte-fila" style={{ marginTop: '2mm' }}>
+                    <div style={{ flex: 2 }}>
+                        <Dato etiqueta="Explotación">{lugarExplotacion}</Dato>
+                        <Dato etiqueta="Función Zootécnica">{historia.funcionZootecnica?.nombre}</Dato>
+                    </div>
+                    <Dato etiqueta="Cantidad de Animales">{historia.animales_explotacion ?? 'N/R'}</Dato>
+                </div>
                 <div className="reporte-fila" style={{ marginTop: '1mm' }}>
                     <Dato etiqueta="Análisis">{servicio.descripcion}</Dato>
                     <Dato etiqueta="Realizado en">{realizadoEn}</Dato>
@@ -334,20 +366,15 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
                 <div className="reporte-fila" style={{ marginTop: '2mm' }}>
                     <Dato etiqueta="Método">{servicio.metodo?.nombre}</Dato>
                 </div>
-                <div className="reporte-fila" style={{ marginTop: '2mm' }}>
-                    <div style={{ flex: 2 }}>
-                        <Dato etiqueta="Explotación">{lugarExplotacion}</Dato>
-                        <Dato etiqueta="Función Zootécnica">{historia.funcionZootecnica?.nombre}</Dato>
-                        {medicoMuestra && <Dato etiqueta="Médico de muestra">{medicoMuestra}</Dato>}
-                    </div>
-                    <Dato etiqueta="Cantidad de Animales">{historia.animales_explotacion ?? 'N/R'}</Dato>
-                </div>
+               
             </div>
 
             {(servicio.normas ?? []).length > 0 && (
                 <div className="reporte-normas">
                     {servicio.normas.map((norma) => (
-                        <p key={norma.id}>{norma.descripcion || norma.nombre}</p>
+                        norma.descripcion
+                            ? <p key={norma.id} dangerouslySetInnerHTML={{ __html: norma.descripcion }} />
+                            : <p key={norma.id}>{norma.nombre}</p>
                     ))}
                 </div>
             )}
