@@ -21,7 +21,7 @@ class ValidacionResultadoController extends Controller
             ->where('estado', Diagnostico::ESTADO_EMITIDO)
             ->with([
                 'muestras',
-                'muestra.servicio:id,descripcion',
+                'muestra.servicio:id,siglas,descripcion',
                 'muestra.historiaClinica.propietario:id,nombre,apellidos',
                 'muestra.historiaClinica.direccion.municipio:id,nombre',
                 'muestra.historiaClinica.direccion.estado:id,nombre',
@@ -70,10 +70,13 @@ class ValidacionResultadoController extends Controller
 
     /**
      * Sólo el resultado de las muestras: "Negativo", o con cantidades si hubo
-     * más de uno: "Negativo (3), Positivo (2)".
+     * más de uno: "Negativo (3), Positivo (2)". En Bacteriología general,
+     * "Sin crecimiento" / "Con crecimiento".
      */
     private function resultado(Diagnostico $diagnostico): ?string
     {
+        $servicio = $diagnostico->muestra?->servicio;
+
         $porResultado = $diagnostico->muestras
             ->groupBy('resultado')
             ->map(fn ($filas) => $filas->sum('cantidad'));
@@ -83,11 +86,11 @@ class ValidacionResultadoController extends Controller
         }
 
         if ($porResultado->count() === 1) {
-            return ucfirst($porResultado->keys()->first());
+            return $servicio?->etiquetaResultado($porResultado->keys()->first()) ?? ucfirst($porResultado->keys()->first());
         }
 
         return $porResultado
-            ->map(fn ($cantidad, $resultado) => ucfirst($resultado)." ({$cantidad})")
+            ->map(fn ($cantidad, $resultado) => ($servicio?->etiquetaResultado($resultado) ?? ucfirst($resultado))." ({$cantidad})")
             ->implode(', ');
     }
 

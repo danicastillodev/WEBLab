@@ -1,6 +1,4 @@
-import AislamientoBacteriano from './AislamientoBacteriano';
 import AislamientoViral from './AislamientoViral';
-import Antibiograma from './Antibiograma';
 import BetaAgonistas from './BetaAgonistas';
 import Eliminacion from './Eliminacion';
 import GeneradorBrucella from './GeneradorBrucella';
@@ -26,8 +24,6 @@ import TitulosHi from './TitulosHi';
  *   reemplazarMuestras(filas), tipoMuestra, desglose, celda
  */
 export const BLOQUES = {
-    aislamientos: { componente: AislamientoBacteriano, ubicacion: 'despues_de_las_muestras' },
-    antibiograma: { componente: Antibiograma, ubicacion: 'despues_de_las_muestras' },
     aislamiento_viral: { componente: AislamientoViral, ubicacion: 'despues_de_las_muestras' },
     titulos_hi: { componente: TitulosHi, ubicacion: 'despues_de_las_muestras' },
     beta_agonistas: { componente: BetaAgonistas, ubicacion: 'despues_de_las_muestras' },

@@ -3,6 +3,8 @@ import axios from 'axios';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import DetalleDiagnostico from './_detalleDiagnostico';
+import { paginasPdf } from './_paginasPdf';
+import { esBacteriologiaGeneral, etiquetaResultado } from '../Diagnosticos/_resultados';
 import SinPermisoImprimir, { MENSAJE_SIN_PERMISO } from '@/Components/SinPermisoImprimir';
 
 /**
@@ -193,6 +195,24 @@ const ESTILOS = `
         white-space: nowrap;
     }
 
+    .reporte-anexo-titulo {
+        display: flex;
+        justify-content: space-between;
+        gap: 4mm;
+        border-bottom: 1px solid #000;
+        padding-bottom: 1mm;
+        margin-bottom: 3mm;
+        font-size: 9pt;
+    }
+
+    .reporte-anexo-imagen {
+        display: block;
+        max-width: 100%;
+        max-height: 235mm;
+        margin: 0 auto;
+        object-fit: contain;
+    }
+
     @media print {
         html, body { background: #fff; }
 
@@ -240,7 +260,10 @@ function Dato({ etiqueta, children }) {
 }
 
 /** Sin texto capturado, el resultado se arma con las muestras trabajadas. */
-function Resultado({ diagnostico }) {
+function Resultado({ diagnostico, servicio }) {
+    // En Bacteriología general se imprime "Con crecimiento" / "Sin crecimiento".
+    const textoResultado = (r) => (esBacteriologiaGeneral(servicio) ? etiquetaResultado(r, servicio) : r);
+
     if (diagnostico.resultado) {
         return <div className="reporte-resultado-texto" dangerouslySetInnerHTML={{ __html: diagnostico.resultado }} />;
     }
@@ -249,7 +272,7 @@ function Resultado({ diagnostico }) {
         <div className="reporte-resultado-texto">
             {(diagnostico.muestras ?? []).map((m) => (
                 <p key={m.id}>
-                    {m.cantidad} {m.identificacion}{m.resultado ? `: ${m.resultado}` : ''}
+                    {m.cantidad} {m.identificacion}{m.resultado ? `: ${textoResultado(m.resultado)}` : ''}
                     {m.aretes ? ` (ARETES: ${m.aretes})` : ''}
                 </p>
             ))}
@@ -282,7 +305,55 @@ function RazonSocial({ texto }) {
     return <p ref={ref} className="reporte-razon">{texto}</p>;
 }
 
-function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fechaImpresion, impresiones, firmaAnalista }) {
+/**
+ * Páginas que se imprimen tras la hoja: una por imagen y una por cada página
+ * de cada PDF (convertida en imagen). Mientras se convierten los PDF,
+ * cargando es true y no se debe imprimir.
+ */
+function usePaginasAnexos(anexos) {
+    const [pdfs, setPdfs] = useState({});
+    const pendientes = anexos.filter((a) => a.tipo === 'pdf' && !(a.id in pdfs));
+
+    useEffect(() => {
+        let vigente = true;
+        anexos.filter((a) => a.tipo === 'pdf').forEach((anexo) => {
+            paginasPdf(anexo.url)
+                .then((paginas) => vigente && setPdfs((p) => ({ ...p, [anexo.id]: paginas })))
+                .catch(() => vigente && setPdfs((p) => ({ ...p, [anexo.id]: null })));
+        });
+        return () => { vigente = false; };
+    }, [anexos]);
+
+    const paginas = anexos.flatMap((anexo) => {
+        if (anexo.tipo === 'imagen') return [{ key: anexo.id, nombre: anexo.nombre, src: anexo.url }];
+        if (anexo.tipo !== 'pdf' || !pdfs[anexo.id]) return [];
+        const total = pdfs[anexo.id].length;
+        return pdfs[anexo.id].map((src, i) => ({
+            key: `${anexo.id}-${i}`,
+            nombre: total > 1 ? `${anexo.nombre} (pág. ${i + 1} de ${total})` : anexo.nombre,
+            src,
+        }));
+    });
+
+    const fallidos = anexos.filter((a) => a.tipo === 'pdf' && pdfs[a.id] === null).map((a) => a.nombre);
+
+    return { paginas, cargando: pendientes.length > 0, fallidos };
+}
+
+/** Una página por anexo imprimible, después de la hoja. */
+function PaginasAnexos({ paginas, caso }) {
+    return paginas.map((pagina, i) => (
+        <div key={pagina.key} className="reporte">
+            <div className="reporte-anexo-titulo">
+                <strong>Anexo {i + 1} de {paginas.length} · Caso {caso}</strong>
+                <span>{pagina.nombre}</span>
+            </div>
+            <img src={pagina.src} alt={pagina.nombre} className="reporte-anexo-imagen" />
+        </div>
+    ));
+}
+
+function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fechaImpresion, impresiones, firmaAnalista, anexos = [] }) {
     const diagnostico = muestra.diagnostico;
     const medicoMuestra = historia.medico_muestra;
     const servicio = muestra.servicio ?? {};
@@ -382,8 +453,14 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
             <div className="reporte-caja reporte-resultado">
                 <div className="reporte-resultado-cuerpo">
                     <p className="reporte-etiqueta">Resultado:</p>
-                    <Resultado diagnostico={diagnostico} />
+                    <Resultado diagnostico={diagnostico} servicio={servicio} />
                     <DetalleDiagnostico extras={diagnostico.extras} />
+                    {anexos.length > 0 && (
+                        <p style={{ marginTop: '2mm' }}>
+                            <span className="reporte-etiqueta">Anexos:</span>
+                            {anexos.map((a) => a.nombre).join(', ')}
+                        </p>
+                    )}
                 </div>
                 {muestra.url_validacion && (
                     <div className="reporte-qr">
@@ -435,7 +512,7 @@ function Hoja({ historia, muestra, numero, total, datosGenerales, usuario, fecha
  * botón Imprimir registra la impresión (suma uno al número de impresión) y
  * luego abre el diálogo de impresión con la hoja ya actualizada.
  */
-export default function Resultados({ historia, muestra, numero, total, datosGenerales, firmaAnalista, usuario, fechaImpresion, puedeImprimir = false, puedeReimprimir = false }) {
+export default function Resultados({ historia, muestra, numero, total, datosGenerales, firmaAnalista, usuario, fechaImpresion, anexos = [], puedeImprimir = false, puedeReimprimir = false }) {
     const [impresion, setImpresion] = useState({
         impresiones: muestra.diagnostico?.impresiones ?? 0,
         fechaImpresion,
@@ -443,6 +520,7 @@ export default function Resultados({ historia, muestra, numero, total, datosGene
     const [imprimiendo, setImprimiendo] = useState(false);
     const [porImprimir, setPorImprimir] = useState(false);
     const [error, setError] = useState(null);
+    const anexosImpresos = usePaginasAnexos(anexos);
 
     // Se imprime después de que la hoja muestra el nuevo número de impresión.
     useEffect(() => {
@@ -487,7 +565,7 @@ export default function Resultados({ historia, muestra, numero, total, datosGene
                     <button
                         type="button"
                         onClick={imprimir}
-                        disabled={imprimiendo}
+                        disabled={imprimiendo || anexosImpresos.cargando}
                         className="rounded-md bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-50"
                     >
                         {imprimiendo ? 'Imprimiendo…' : esReimpresion ? 'Reimprimir' : 'Imprimir'}
@@ -496,6 +574,10 @@ export default function Resultados({ historia, muestra, numero, total, datosGene
                     <span className="text-sm text-gray-500">
                         {esReimpresion ? 'No tienes permiso para reimprimir.' : MENSAJE_SIN_PERMISO}
                     </span>
+                )}
+                {anexosImpresos.cargando && <span className="text-sm text-gray-500">Preparando anexos…</span>}
+                {anexosImpresos.fallidos.length > 0 && (
+                    <span className="text-sm text-red-600">No se pudo preparar para imprimir: {anexosImpresos.fallidos.join(', ')}</span>
                 )}
                 {error && <span className="text-sm text-red-600">{error}</span>}
             </div>
@@ -514,7 +596,9 @@ export default function Resultados({ historia, muestra, numero, total, datosGene
                     usuario={usuario}
                     fechaImpresion={impresion.fechaImpresion}
                     impresiones={impresion.impresiones}
+                    anexos={anexos}
                 />
+                <PaginasAnexos paginas={anexosImpresos.paginas} caso={[historia.numero_caso, muestra.servicio?.siglas].filter(Boolean).join('-')} />
             </div>
         </>
     );

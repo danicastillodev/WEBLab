@@ -1,0 +1,1 @@
+const e={negativo:"Negativo",positivo:"Positivo",sospechoso:"Sospechoso"},t={...e,negativo:"Sin crecimiento",positivo:"Con crecimiento"},i=o=>String(o?.siglas??"").toUpperCase()==="BACTG",a=o=>i(o)?t:e,n=(o,s)=>a(s)[o]??o;export{n as a,i as b,a as e};

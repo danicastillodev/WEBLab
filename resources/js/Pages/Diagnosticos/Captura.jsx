@@ -9,8 +9,7 @@ import { BLOQUES } from './Bloques';
 import { desgloseMuestras } from './_muestras';
 import { EstadoAnalisis } from './_estados';
 import AnalisisComplementarios from './_complementarios';
-
-const ETIQUETAS_RESULTADO = { negativo: 'Negativo', positivo: 'Positivo', sospechoso: 'Sospechoso' };
+import { etiquetasResultado } from './_resultados';
 
 const filaVacia = () => ({ cantidad: '', identificacion: '', resultado: '', aretes: '' });
 // Una fila precargada (una por tipo de muestra) que no se ha tocado cuenta como vacía.
@@ -367,7 +366,7 @@ export default function Captura({
                                                 <select value={m.resultado} disabled={!editable}
                                                     onChange={(e) => cambiarMuestra(i, 'resultado', e.target.value)} className={celda}>
                                                     <option value="">—</option>
-                                                    {resultados.map((r) => <option key={r} value={r}>{ETIQUETAS_RESULTADO[r] ?? r}</option>)}
+                                                    {resultados.map((r) => <option key={r} value={r}>{etiquetasResultado(analisis.servicio)[r] ?? r}</option>)}
                                                 </select>
                                             </td>
                                             <td className="px-3 py-2">

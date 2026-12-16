@@ -255,6 +255,8 @@ Route::middleware('auth')->group(function () {
         ->name('historias-clinicas.vista-previa-resultado');
     Route::post('historias-clinicas/{historia_clinica}/resultados/{muestra}/imprimir', [ReporteResultadosController::class, 'imprimir'])
         ->name('historias-clinicas.imprimir-resultado');
+    Route::get('historias-clinicas/{historia_clinica}/resultados/{muestra}/anexos/{archivo}', [ReporteResultadosController::class, 'anexo'])
+        ->name('historias-clinicas.anexo-resultado');
 
     // Str::singular('historias-clinicas') da 'historias_clinica', que no coincide
     // con el argumento $historiaClinica del controlador.

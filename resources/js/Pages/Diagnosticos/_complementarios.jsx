@@ -213,7 +213,7 @@ function ResultadoComplementario({ complementario, onClose }) {
                 </div>
             </dl>
 
-            <ResumenDiagnostico diagnostico={diagnostico} />
+            <ResumenDiagnostico diagnostico={diagnostico} servicio={servicio} />
 
             <div className="mt-6 flex justify-end">
                 <button

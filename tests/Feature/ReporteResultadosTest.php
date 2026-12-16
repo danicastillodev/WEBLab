@@ -16,6 +16,7 @@ use App\Models\Raza;
 use App\Models\Servicio;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -320,5 +321,54 @@ class ReporteResultadosTest extends TestCase
         $this->actingAs($this->admin)
             ->get(route('historias-clinicas.vista-previa-resultado', [$this->historia, $emitido]))
             ->assertInertia(fn ($page) => $page->where('puedeReimprimir', true));
+    }
+
+    /** Un análisis emitido con dos archivos en la información adicional. */
+    private function conArchivos(string $clave): Muestra
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('diagnosticos/x/placa.png', 'png');
+        Storage::disk('local')->put('diagnosticos/x/datos.xlsx', 'xlsx');
+
+        $muestra = $this->analisis($clave, Diagnostico::ESTADO_EMITIDO);
+        $muestra->diagnostico->update(['extras' => ['informacion_adicional' => ['archivos' => [
+            ['id' => 'a1', 'nombre' => 'placa.png', 'ruta' => 'diagnosticos/x/placa.png', 'tamano' => 3],
+            ['id' => 'a2', 'nombre' => 'datos.xlsx', 'ruta' => 'diagnosticos/x/datos.xlsx', 'tamano' => 4],
+        ]]]]);
+
+        return $muestra;
+    }
+
+    public function test_el_antibiograma_imprime_sus_archivos_como_anexos(): void
+    {
+        $muestra = $this->conArchivos('ANTB');
+
+        $this->vistaPrevia($muestra)
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->has('anexos', 2)
+                ->where('anexos.0.nombre', 'placa.png')
+                ->where('anexos.0.tipo', 'imagen')
+                ->where('anexos.1.tipo', 'otro')
+                ->where('anexos.0.url', route('historias-clinicas.anexo-resultado', [$this->historia, $muestra, 'a1'])));
+
+        $this->actingAs($this->admin)
+            ->get(route('historias-clinicas.anexo-resultado', [$this->historia, $muestra, 'a1']))
+            ->assertOk();
+
+        $this->actingAs($this->admin)
+            ->get(route('historias-clinicas.anexo-resultado', [$this->historia, $muestra, 'no-existe']))
+            ->assertNotFound();
+    }
+
+    public function test_los_demas_analisis_no_imprimen_anexos(): void
+    {
+        $muestra = $this->conArchivos('BACTG');
+
+        $this->vistaPrevia($muestra)->assertInertia(fn ($page) => $page->where('anexos', []));
+
+        $this->actingAs($this->admin)
+            ->get(route('historias-clinicas.anexo-resultado', [$this->historia, $muestra, 'a1']))
+            ->assertNotFound();
     }
 }

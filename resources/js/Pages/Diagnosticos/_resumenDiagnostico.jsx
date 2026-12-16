@@ -1,7 +1,7 @@
-const ETIQUETAS_RESULTADO = { negativo: 'Negativo', positivo: 'Positivo', sospechoso: 'Sospechoso' };
+import { etiquetaResultado } from './_resultados';
 
 /** Muestras capturadas y texto del resultado de un diagnóstico guardado o emitido. */
-export default function ResumenDiagnostico({ diagnostico }) {
+export default function ResumenDiagnostico({ diagnostico, servicio }) {
     const filas = diagnostico.muestras ?? [];
 
     return (
@@ -21,7 +21,7 @@ export default function ResumenDiagnostico({ diagnostico }) {
                                 <tr key={f.id}>
                                     <td className="px-3 py-2 text-gray-900">{f.cantidad}</td>
                                     <td className="px-3 py-2 text-gray-900">{f.identificacion}</td>
-                                    <td className="px-3 py-2 text-gray-900">{ETIQUETAS_RESULTADO[f.resultado] ?? f.resultado ?? '—'}</td>
+                                    <td className="px-3 py-2 text-gray-900">{f.resultado ? etiquetaResultado(f.resultado, servicio) : '—'}</td>
                                 </tr>
                             ))}
                         </tbody>

@@ -112,6 +112,7 @@ return [
         'resultados' => 'ver',
         'vista-previa-resultado' => 'ver',
         'imprimir-resultado' => 'ver',
+        'anexo-resultado' => 'ver',
         // Catálogos: la hoja con la lista entera es otra forma de consultarlos.
         'imprimir' => 'ver',
         // historias-clinicas.preferencias-listado: acomodar columnas y orden del

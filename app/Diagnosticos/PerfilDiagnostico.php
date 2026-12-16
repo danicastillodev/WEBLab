@@ -2,9 +2,7 @@
 
 namespace App\Diagnosticos;
 
-use App\Diagnosticos\Bloques\AislamientoBacteriano;
 use App\Diagnosticos\Bloques\AislamientoViral;
-use App\Diagnosticos\Bloques\Antibiograma;
 use App\Diagnosticos\Bloques\BetaAgonistas;
 use App\Diagnosticos\Bloques\Eliminacion;
 use App\Diagnosticos\Bloques\GeneradorBrucella;
@@ -57,7 +55,7 @@ enum PerfilDiagnostico: string
             self::Pcr => [GeneradorMuestras::class],
             self::Serologia => [GeneradorSerologia::class, Observaciones::class, InformacionAdicional::class],
             self::Patologia => [Observaciones::class, InformacionAdicional::class],
-            self::Bacteriologia => [AislamientoBacteriano::class, Antibiograma::class, Observaciones::class, InformacionAdicional::class],
+            self::Bacteriologia => [Observaciones::class, InformacionAdicional::class],
             self::Virologia => [AislamientoViral::class, TitulosHi::class, Observaciones::class],
             self::Toxicologia => [BetaAgonistas::class, Observaciones::class],
             self::Tuberculosis => [GeneradorTuberculosis::class, Observaciones::class],

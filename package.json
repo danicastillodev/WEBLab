@@ -25,6 +25,7 @@
     },
     "dependencies": {
         "@heroicons/react": "^2.2.0",
+        "pdfjs-dist": "^6.5.438",
         "react-datepicker": "^9.1.0"
     }
 }

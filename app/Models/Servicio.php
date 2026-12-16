@@ -55,6 +55,40 @@ class Servicio extends Model
         return str_contains($descripcion, 'INFLUENZA AVIAR') && str_contains($descripcion, 'PCR');
     }
 
+    /**
+     * Si es Bacteriología general (siglas BACTG): el resultado de cada muestra
+     * se dice "Con crecimiento" / "Sin crecimiento" en lugar de positivo o
+     * negativo. Debe coincidir con Pages/Diagnosticos/_resultados.js.
+     */
+    public function esBacteriologiaGeneral(): bool
+    {
+        return mb_strtoupper((string) $this->siglas) === 'BACTG';
+    }
+
+    /**
+     * Si es el antibiograma (siglas ANTB): los archivos de la información
+     * adicional de su diagnóstico se imprimen como anexos de la hoja de
+     * resultados.
+     */
+    public function imprimeAnexos(): bool
+    {
+        return mb_strtoupper((string) $this->siglas) === 'ANTB';
+    }
+
+    /** Cómo se muestra el resultado ("positivo", "negativo"...) de una muestra de este análisis. */
+    public function etiquetaResultado(string $resultado): string
+    {
+        if ($this->esBacteriologiaGeneral()) {
+            return match ($resultado) {
+                'positivo' => 'Con crecimiento',
+                'negativo' => 'Sin crecimiento',
+                default => ucfirst($resultado),
+            };
+        }
+
+        return ucfirst($resultado);
+    }
+
     public function area(): BelongsTo
     {
         return $this->belongsTo(Area::class);
