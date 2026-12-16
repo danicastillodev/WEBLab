@@ -60,9 +60,9 @@ class HistoriasClinicasController extends Controller
             'especie:id,nombre',
             'funcionZootecnica:id,nombre',
             'creadoPor',
-            // La columna "Análisis" del listado muestra la clave de cada uno.
+            // La columna "Análisis" del listado muestra la descripción de cada uno.
             'muestras' => fn ($q) => $q->orderBy('id')->select('id', 'historia_clinica_id', 'servicio_id'),
-            'muestras.servicio:id,clave',
+            'muestras.servicio:id,descripcion',
         ])
             // El botón de imprimir resultados sale en cuanto hay un análisis emitido.
             ->withExists(['muestras as tiene_resultados' => fn ($q) => $q
@@ -627,6 +627,72 @@ class HistoriasClinicasController extends Controller
     }
 
     /**
+     * Actualiza los análisis que llegan con id, crea los nuevos y borra los
+     * que se quitaron del formulario. Los análisis complementarios (creados
+     * desde un diagnóstico) conservan su análisis de origen.
+     *
+     * @param  array<int, array<string, mixed>>  $muestras
+     */
+    private function sincronizarMuestras(HistoriaClinica $historia, array $muestras): void
+    {
+        $conservadas = collect($muestras)->pluck('id')->filter()->map(fn ($id) => (int) $id)->all();
+        $historia->muestras()->whereNotIn('id', $conservadas)->delete();
+
+        $existentes = $historia->muestras()->whereIn('id', $conservadas)->get()->keyBy('id');
+
+        foreach ($muestras as $datos) {
+            $muestra = filled($datos['id'] ?? null) ? $existentes->get((int) $datos['id']) : null;
+
+            if (! $muestra) {
+                $this->guardarMuestras($historia, [Arr::only($datos, ['servicio_id', 'cantidad', 'tipos_muestra', 'notas'])]);
+
+                continue;
+            }
+
+            $tipos = collect($datos['tipos_muestra'] ?? [])->values();
+
+            $muestra->update([
+                ...Arr::only($datos, ['servicio_id', 'notas']),
+                'cantidad' => $tipos->isEmpty() ? $datos['cantidad'] : $tipos->sum('cantidad'),
+                'tipo_muestra_id' => $tipos->first()['id'] ?? null,
+            ]);
+
+            $muestra->tiposMuestra()->sync(
+                $tipos->mapWithKeys(fn ($tipo, $orden) => [
+                    $tipo['id'] => ['orden' => $orden, 'cantidad' => $tipo['cantidad']],
+                ])->all()
+            );
+        }
+    }
+
+    /**
+     * Un análisis que ya tiene diagnóstico no se puede quitar de la historia
+     * ni cambiar por otro: se perderían sus resultados.
+     *
+     * @param  list<array<string, mixed>>  $muestras
+     */
+    private function validarMuestrasConDiagnostico(HistoriaClinica $historia, array $muestras): void
+    {
+        $conDiagnostico = $historia->muestras()->has('diagnostico')->with('servicio:id,clave')->get(['id', 'servicio_id']);
+        $enviadas = collect($muestras)->filter(fn ($m) => filled($m['id'] ?? null))->keyBy(fn ($m) => (int) $m['id']);
+
+        $errores = [];
+        foreach ($conDiagnostico as $muestra) {
+            $datos = $enviadas->get($muestra->id);
+            if (! $datos) {
+                $errores['muestras'] = "El análisis {$muestra->servicio?->clave} ya tiene diagnóstico y no se puede quitar.";
+            } elseif ((int) $datos['servicio_id'] !== $muestra->servicio_id) {
+                $indice = collect($muestras)->search(fn ($m) => (int) ($m['id'] ?? 0) === $muestra->id);
+                $errores["muestras.{$indice}.servicio_id"] = 'Este análisis ya tiene diagnóstico; no se puede cambiar por otro.';
+            }
+        }
+
+        if ($errores) {
+            throw ValidationException::withMessages($errores);
+        }
+    }
+
+    /**
      * Crea los análisis de la historia con sus tipos de muestra, cada uno con
      * su cantidad. La cantidad del análisis es la suma de todas, y el primer
      * tipo queda además en `tipo_muestra_id`, que es el que usa el diagnóstico.
@@ -658,7 +724,11 @@ class HistoriasClinicasController extends Controller
             return redirect()->route('historias-clinicas.index')->with('error', 'Una historia clínica cancelada no se puede editar.');
         }
 
-        $historiaClinica->load(['muestras.tiposMuestra:id', 'respuestas']);
+        $historiaClinica->load([
+            'muestras' => fn ($q) => $q->withExists('diagnostico as tiene_diagnostico'),
+            'muestras.tiposMuestra:id',
+            'respuestas',
+        ]);
 
         return Inertia::render('HistoriasClinicas/Create', [
             ...$this->datosFormulario($historiaClinica->muestras->pluck('servicio_id')->filter()->unique()->values()->all()),
@@ -670,9 +740,16 @@ class HistoriasClinicasController extends Controller
     {
         abort_if($historiaClinica->estado === HistoriaClinica::ESTADO_CANCELADA, 403, 'Una historia clínica cancelada no se puede editar.');
 
-        $validated = $request->validate($this->reglasHistoria($request));
+        $validated = $request->validate([
+            ...$this->reglasHistoria($request),
+            'muestras.*.id' => [
+                'nullable', 'integer', 'distinct',
+                Rule::exists('muestras', 'id')->where('historia_clinica_id', $historiaClinica->id),
+            ],
+        ]);
 
         $this->validarTiposMuestraDelServicio($validated['muestras']);
+        $this->validarMuestrasConDiagnostico($historiaClinica, $validated['muestras']);
 
         if (in_array($validated['edad_unidad'] ?? null, ['NR', 'NA'], true)) {
             $validated['edad_valor'] = null;
@@ -685,9 +762,9 @@ class HistoriasClinicasController extends Controller
         DB::transaction(function () use ($historiaClinica, $validated) {
             $historiaClinica->update($validated);
 
-            // Los análisis solicitados se reemplazan por los del formulario.
-            $historiaClinica->muestras()->delete();
-            $this->guardarMuestras($historiaClinica, $validated['muestras']);
+            // Los análisis se sincronizan por id: borrar y recrear se llevaría
+            // en cascada los diagnósticos (y resultados) ya capturados.
+            $this->sincronizarMuestras($historiaClinica, $validated['muestras']);
 
             // Solo se reemplazan las respuestas de las preguntas vigentes; las
             // de preguntas ya desactivadas no aparecen en el formulario.
@@ -719,7 +796,7 @@ class HistoriasClinicasController extends Controller
                 Rule::exists('especie_funcion_zootecnica', 'funcion_zootecnica_id')->where('especie_id', $request->integer('especie_id')),
             ],
             'sexo' => ['nullable', 'in:Hembra,Macho,Ambos,NA'],
-            'edad_unidad' => ['nullable', 'in:Dias,Meses,Años,NR,NA'],
+            'edad_unidad' => ['nullable', 'in:Dias,Semanas,Meses,Años,NR,NA'],
             'edad_valor' => ['nullable', 'integer', 'min:0'],
             'animales_explotacion' => ['nullable', 'integer', 'min:0'],
             'animales_muertos' => ['nullable', 'integer', 'min:0'],

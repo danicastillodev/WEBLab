@@ -373,7 +373,7 @@ class ServiciosTest extends TestCase
             ->assertJsonPath('descripcion', 'Texto nuevo');
         $this->assertSame('Texto nuevo', Norma::find($id)->descripcion);
 
-        $this->patchJson(route('servicios.update-catalogo', ['norma', $id]), ['nombre' => 'ema BACTER TB', 'descripcion' => str_repeat('x', 2001)])
+        $this->patchJson(route('servicios.update-catalogo', ['norma', $id]), ['nombre' => 'ema BACTER TB', 'descripcion' => str_repeat('x', 5001)])
             ->assertJsonValidationErrors('descripcion');
 
         // Otros catálogos no tienen descripción: se ignora.

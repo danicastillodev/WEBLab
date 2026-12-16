@@ -14,7 +14,7 @@ import { useMemo, useState } from 'react';
 import { formatFechaHora } from '@/utils/fechas';
 
 const selectClass = 'mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500';
-const EDAD_UNIDADES = ['Dias', 'Meses', 'Años', 'NR', 'NA'];
+const EDAD_UNIDADES = ['Dias', 'Semanas', 'Meses', 'Años', 'NR', 'NA'];
 const MUESTRA_VACIA = { servicio_id: '', cantidad: 1, tipos_muestra: [], notas: '' };
 
 // Las fechas llegan como AAAA-MM-DD y el selector trabaja con AAAA/MM/DD.
@@ -41,6 +41,9 @@ function datosDeHistoria(historia) {
         notas_adicionales:     texto(historia.notas_adicionales),
         muestras: historia.muestras.length
             ? historia.muestras.map((m) => ({
+                // El id permite actualizar el análisis sin perder su diagnóstico.
+                id:                m.id,
+                tiene_diagnostico: Boolean(m.tiene_diagnostico),
                 servicio_id:     texto(m.servicio_id),
                 cantidad:        m.cantidad ?? 1,
                 tipos_muestra:   (m.tipos_muestra ?? []).map((t) => ({ id: t.id, cantidad: t.pivot?.cantidad ?? 1 })),
@@ -1220,7 +1223,9 @@ export default function Create({ propietarios: initPropietarios, direcciones: in
                                     <div key={index} className="rounded-lg border border-gray-200 bg-gray-50 p-4 space-y-3">
                                         <div className="flex items-center justify-between">
                                             <span className="text-sm font-medium text-gray-700">Servicio de Análisis {index + 1}</span>
-                                            {data.muestras.length > 1 && (
+                                            {muestra.tiene_diagnostico ? (
+                                                <span className="text-xs text-gray-500">Con diagnóstico</span>
+                                            ) : data.muestras.length > 1 && (
                                                 <button
                                                     type="button"
                                                     onClick={() => removeMuestra(index)}
@@ -1238,6 +1243,7 @@ export default function Create({ propietarios: initPropietarios, direcciones: in
                                                 value={muestra.servicio_id}
                                                 onChange={(id) => updateMuestra(index, 'servicio_id', id)}
                                                 options={opcionesServicio}
+                                                disabled={Boolean(muestra.tiene_diagnostico)}
                                                 placeholder="Escribe para buscar un análisis"
                                             />
                                             {errors[`muestras.${index}.servicio_id`] && (

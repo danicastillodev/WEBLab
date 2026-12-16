@@ -99,10 +99,10 @@ export default function Index({ historias, filtros, porDefecto = false, especies
         router.get(route('historias-clinicas.index'), todasFiltro, { preserveState: true, replace: true });
     }
 
-    /** Claves de los análisis de la historia, sin repetir y en el orden en que se capturaron. */
-    const clavesAnalisis = (historia) => [...new Set(
-        (historia.muestras ?? []).map((m) => m.servicio?.clave).filter(Boolean),
-    )].join(', ');
+    /** Descripciones de los análisis de la historia, sin repetir y en el orden en que se capturaron. */
+    const analisisDe = (historia) => [...new Set(
+        (historia.muestras ?? []).map((m) => m.servicio?.descripcion).filter(Boolean),
+    )];
 
     /**
      * Un clic en el renglón abre "Consultar". Los botones del renglón hacen lo
@@ -144,8 +144,15 @@ export default function Index({ historias, filtros, porDefecto = false, especies
     /** Contenido de cada columna configurable del renglón. */
     const celdas = {
         numero_caso: (h) => <td className="px-6 py-4 text-sm text-gray-500">{h.numero_caso ?? '—'}</td>,
-        // Con muchos análisis las claves bajan de renglón en vez de ensanchar la tabla.
-        analisis: (h) => <td className="max-w-xs whitespace-normal px-6 py-4 text-sm text-gray-500">{clavesAnalisis(h) || '—'}</td>,
+        // Un análisis por renglón: las descripciones son largas y pueden llevar comas.
+        analisis: (h) => {
+            const analisis = analisisDe(h);
+            return (
+                <td className="min-w-[14rem] max-w-sm whitespace-normal px-6 py-4 text-sm text-gray-500">
+                    {analisis.length ? analisis.map((a) => <div key={a}>{a}</div>) : '—'}
+                </td>
+            );
+        },
         propietario: (h) => (
             <td className="px-6 py-4 text-sm font-medium text-gray-900">
                 {[h.propietario?.nombre, h.propietario?.apellidos].filter(Boolean).join(' ')}

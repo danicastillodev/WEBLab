@@ -4,6 +4,7 @@ import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
+import EditorFormato from '@/Components/EditorFormato';
 import { Link } from '@inertiajs/react';
 
 export default function NormaForm({ data, setData, errors, processing, onSubmit, textoBoton }) {
@@ -25,13 +26,10 @@ export default function NormaForm({ data, setData, errors, processing, onSubmit,
 
             <div>
                 <InputLabel htmlFor="descripcion" value="Descripción" />
-                <textarea
+                <EditorFormato
                     id="descripcion"
-                    value={data.descripcion ?? ''}
-                    onChange={(e) => setData('descripcion', e.target.value)}
-                    rows={6}
-                    maxLength={2000}
-                    className="mt-1 block w-full rounded-md border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                    valor={data.descripcion}
+                    onChange={(valor) => setData('descripcion', valor)}
                 />
                 <p className="mt-1 text-xs text-gray-500">
                     Se imprime en el reporte de resultados de los análisis que cumplen esta norma.

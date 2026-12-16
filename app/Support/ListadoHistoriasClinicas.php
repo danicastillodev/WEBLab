@@ -37,7 +37,7 @@ class ListadoHistoriasClinicas
     ];
 
     /** Columnas que no se muestran mientras el usuario no las active. */
-    public const OCULTAS_POR_DEFECTO = ['ejercicio', 'especie', 'funcion_zootecnica'];
+    public const OCULTAS_POR_DEFECTO = ['analisis', 'ejercicio', 'especie', 'funcion_zootecnica'];
 
     public const ORDEN_POR_DEFECTO = ['campo' => 'fecha_recepcion', 'direccion' => 'desc'];
 
@@ -97,7 +97,9 @@ class ListadoHistoriasClinicas
         if ($restablecer) {
             unset($todas[self::PREFERENCIA]);
         } else {
-            $todas[self::PREFERENCIA] = array_merge(self::preferencias($usuario), $cambios);
+            // Solo se guarda lo que el usuario cambió: si nunca eligió columnas,
+            // le siguen tocando las de por defecto aunque estas cambien.
+            $todas[self::PREFERENCIA] = array_merge($todas[self::PREFERENCIA] ?? [], $cambios);
         }
 
         $usuario->forceFill(['preferencias' => $todas ?: null])->save();

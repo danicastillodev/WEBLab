@@ -209,7 +209,7 @@ class HistoriasClinicasFiltrosTest extends TestCase
         $this->assertSame([''], array_values(array_unique($props['filtros'])));
     }
 
-    public function test_el_listado_incluye_las_claves_de_los_analisis(): void
+    public function test_el_listado_incluye_la_descripcion_de_los_analisis(): void
     {
         $historia = $this->historia();
         foreach (['BRT', 'COPRO'] as $clave) {
@@ -222,6 +222,6 @@ class HistoriasClinicasFiltrosTest extends TestCase
             ->assertOk();
 
         $muestras = $respuesta->viewData('page')['props']['historias']['data'][0]['muestras'];
-        $this->assertSame(['BRT', 'COPRO'], array_column(array_column($muestras, 'servicio'), 'clave'));
+        $this->assertSame(['Análisis BRT', 'Análisis COPRO'], array_column(array_column($muestras, 'servicio'), 'descripcion'));
     }
 }

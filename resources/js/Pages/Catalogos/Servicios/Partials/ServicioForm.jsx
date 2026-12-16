@@ -7,6 +7,7 @@ import Modal from '@/Components/Modal';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
+import EditorFormato, { textoPlano } from '@/Components/EditorFormato';
 import { Link } from '@inertiajs/react';
 import axios from 'axios';
 import { useState } from 'react';
@@ -63,7 +64,7 @@ function ListaConAlta({ opciones, seleccion, onToggle, onAdd, onEditItem, etique
                 {opciones.length === 0 && <p className="px-1 text-sm text-gray-400">{vacio}</p>}
                 {opciones.map((o) => (
                     <div key={o.id} className="group flex items-center gap-1 rounded hover:bg-gray-50">
-                        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-1 py-0.5 text-sm text-gray-700" title={o.descripcion || undefined}>
+                        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-1 py-0.5 text-sm text-gray-700" title={textoPlano(o.descripcion) || undefined}>
                             <Checkbox checked={seleccion.includes(o.id)} onChange={() => onToggle(o.id)} />
                             {o.nombre}
                             {o.activo === false && (
@@ -75,9 +76,9 @@ function ListaConAlta({ opciones, seleccion, onToggle, onAdd, onEditItem, etique
                                 type="button"
                                 onClick={() => onEditItem(o)}
                                 className="shrink-0 rounded p-1 text-gray-400 transition hover:bg-indigo-50 hover:text-indigo-700 group-hover:text-indigo-600"
-                                title={`Modificar ${etiqueta}`}
+                                title={`Editar ${etiqueta}`}
                             >
-                                <span className="sr-only">{`Modificar ${etiqueta} ${o.nombre}`}</span>
+                                <span className="sr-only">{`Editar ${etiqueta} ${o.nombre}`}</span>
                                 <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" aria-hidden="true">
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
                                 </svg>
@@ -142,6 +143,7 @@ export default function ServicioForm({ data, setData, errors, processing, onSubm
     const [erroresEliminar, setErroresEliminar] = useState({});
     const [altaNombre, setAltaNombre] = useState('');
     const [altaDescripcion, setAltaDescripcion] = useState(''); // sólo normas: texto que se imprime en el reporte
+    const [aperturas, setAperturas] = useState(0); // recarga el editor de la descripción en cada apertura
     const [altaError, setAltaError] = useState(null);
     const [altaGuardando, setAltaGuardando] = useState(false);
 
@@ -151,6 +153,7 @@ export default function ServicioForm({ data, setData, errors, processing, onSubm
         setAltaAbierta(true);
         setAltaNombre(registro?.nombre ?? '');
         setAltaDescripcion(registro?.descripcion ?? '');
+        setAperturas((n) => n + 1);
         setAltaError(null);
     }
 
@@ -373,7 +376,7 @@ export default function ServicioForm({ data, setData, errors, processing, onSubm
                 <form onSubmit={guardarAlta} className="p-6">
                     <FormErrorAlert message={altaError} serverErrors={false} className="mt-4" />
                     <h2 className="text-lg font-medium text-gray-900">
-                        {editandoId ? 'Modificar' : 'Agregar'} {alta && CATALOGOS[alta].etiqueta}
+                        {editandoId ? 'Editar' : 'Agregar'} {alta && CATALOGOS[alta].etiqueta}
                     </h2>
                     <div className="mt-4">
                         <InputLabel htmlFor="alta_nombre" value="Nombre" />
@@ -389,13 +392,11 @@ export default function ServicioForm({ data, setData, errors, processing, onSubm
                     {alta === 'norma' && (
                         <div className="mt-4">
                             <InputLabel htmlFor="alta_descripcion" value="Descripción" />
-                            <textarea
+                            <EditorFormato
+                                key={aperturas}
                                 id="alta_descripcion"
-                                value={altaDescripcion}
-                                onChange={(e) => setAltaDescripcion(e.target.value)}
-                                rows={6}
-                                maxLength={2000}
-                                className="mt-1 block w-full rounded-md border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                valor={altaDescripcion}
+                                onChange={setAltaDescripcion}
                             />
                             <p className="mt-1 text-xs text-gray-500">
                                 Se imprime en el reporte de resultados de los análisis que cumplen esta norma.

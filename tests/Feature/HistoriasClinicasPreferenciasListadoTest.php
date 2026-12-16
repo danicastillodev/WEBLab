@@ -64,11 +64,11 @@ class HistoriasClinicasPreferenciasListadoTest extends TestCase
         $props = $this->props($this->usuario());
 
         $this->assertSame(
-            ['numero_caso', 'analisis', 'propietario', 'explotacion', 'fecha_recepcion', 'fecha_muestra', 'estado', 'impreso', 'registro'],
+            ['numero_caso', 'propietario', 'explotacion', 'fecha_recepcion', 'fecha_muestra', 'estado', 'impreso', 'registro'],
             $props['preferencias']['columnas'],
         );
         $this->assertSame(['campo' => 'fecha_recepcion', 'direccion' => 'desc'], $props['preferencias']['orden']);
-        foreach (['ejercicio', 'especie', 'funcion_zootecnica'] as $oculta) {
+        foreach (['analisis', 'ejercicio', 'especie', 'funcion_zootecnica'] as $oculta) {
             $this->assertContains($oculta, array_column($props['columnasDisponibles'], 'clave'));
         }
     }
@@ -102,8 +102,9 @@ class HistoriasClinicasPreferenciasListadoTest extends TestCase
 
         $props = $this->props($usuario);
         $this->assertSame([$ana->id, $beto->id, $carla->id], array_column($props['historias']['data'], 'id'));
-        // Cambiar el orden no toca las columnas elegidas.
-        $this->assertContains('analisis', $props['preferencias']['columnas']);
+        // Ordenar no guarda las columnas: quien no las ha elegido sigue con las de por defecto.
+        $this->assertContains('explotacion', $props['preferencias']['columnas']);
+        $this->assertArrayNotHasKey('columnas', $usuario->fresh()->preferencias['historias_clinicas']);
 
         $this->actingAs($usuario)->patch(route('historias-clinicas.preferencias-listado'), [
             'orden' => ['campo' => 'propietario', 'direccion' => 'desc'],

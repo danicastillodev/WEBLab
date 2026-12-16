@@ -72,6 +72,30 @@ class NormasTest extends TestCase
         $this->assertFalse($norma->fresh()->activo);
     }
 
+    public function test_la_descripcion_conserva_cursivas_negritas_y_subrayado(): void
+    {
+        $this->actingAs($this->admin())->post(route('normas.store'), [
+            'nombre' => 'NOM-041',
+            // Así llega lo pegado desde Word: cursiva como estilo, párrafos y atributos.
+            'descripcion' => '<p class="MsoNormal">Campaña contra <span style="font-style: italic">Brucella</span> spp.</p>'
+                .'<p><b onclick="x()">Índice</b> <u>8</u> &amp; <em>anexo</em><script>alert(1)</script></p>',
+            'activo' => true,
+        ])->assertRedirect(route('normas.index'));
+
+        $this->assertSame(
+            'Campaña contra <i>Brucella</i> spp.<br><b>Índice</b> <u>8</u> &amp; <i>anexo</i>',
+            Norma::sole()->descripcion,
+        );
+    }
+
+    public function test_una_descripcion_sin_texto_se_guarda_vacia(): void
+    {
+        $this->actingAs($this->admin())
+            ->post(route('normas.store'), ['nombre' => 'NOM-041', 'descripcion' => '<div><br></div>', 'activo' => true]);
+
+        $this->assertNull(Norma::sole()->descripcion);
+    }
+
     public function test_el_nombre_es_unico(): void
     {
         Norma::create(['nombre' => 'ema A']);

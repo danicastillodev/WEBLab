@@ -6,6 +6,7 @@ import { CheckCircleIcon, NoSymbolIcon } from '@heroicons/react/24/outline';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
+import { textoPlano } from '@/Components/EditorFormato';
 
 export default function Index({ normas, filtros = {} }) {
     const permisos = usePermisos('normas');
@@ -124,7 +125,9 @@ export default function Index({ normas, filtros = {} }) {
                                     <tr key={norma.id} {...filaVer(route('normas.show', norma.id))}>
                                         <td className="px-6 py-4 text-sm font-medium text-gray-900">{norma.nombre}</td>
                                         <td className="max-w-md px-6 py-4 text-sm text-gray-600">
-                                            <p className="line-clamp-2" title={norma.descripcion ?? ''}>{norma.descripcion || '—'}</p>
+                                            {norma.descripcion
+                                                ? <p className="line-clamp-2" title={textoPlano(norma.descripcion)} dangerouslySetInnerHTML={{ __html: norma.descripcion }} />
+                                                : <p>—</p>}
                                         </td>
                                         <td className="px-6 py-4 text-center text-sm text-gray-700">{norma.servicios_count}</td>
                                         <td className="px-6 py-4 text-center text-sm">
